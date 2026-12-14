@@ -98,6 +98,10 @@ export default function RootLayout({ children }) {
                     📁 Projetos
                   </Link>
 
+                  <Link href="/archived" className={linkClass("/archived")}>
+                    🗃️ Arquivados
+                  </Link>
+
                   <Link href="/dashboard" className={linkClass("/dashboard")}>
                     📊 Dashboard
                   </Link>

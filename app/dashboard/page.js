@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import {
   PieChart,
@@ -13,6 +14,7 @@ import { motion } from "framer-motion";
 
 export default function Dashboard() {
   const [projects, setProjects] = useState(0);
+  const [hasAnyProjects, setHasAnyProjects] = useState(false);
   const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -34,6 +36,7 @@ export default function Dashboard() {
     }
 
     setLoadError("");
+    setHasAnyProjects((projectsData || []).length > 0);
     setProjects((projectsData || []).filter((project) => !project.deleted_at).length);
     setTests(testsData || []);
     setLoading(false);
@@ -86,6 +89,52 @@ export default function Dashboard() {
       <div className="min-h-screen bg-gray-900 p-6 text-red-200">
         {loadError}
       </div>
+    );
+  }
+
+  if (!hasAnyProjects) {
+    return (
+      <motion.div
+        className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-6"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <h1 className="text-3xl font-bold text-white mb-6">Dashboard</h1>
+
+        <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-white shadow-xl shadow-black/10 md:p-10">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-blue-300">
+            Bem-vindo ao QA Hub
+          </p>
+          <h2 className="text-2xl font-bold md:text-3xl">
+            Seu espaço de qualidade está pronto.
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-gray-300">
+            Comece criando um projeto. Depois, adicione cenários e registre cada execução para acompanhar os resultados por aqui.
+          </p>
+
+          <div className="my-8 grid gap-3 md:grid-cols-3">
+            {[
+              "Crie seu primeiro projeto",
+              "Adicione cenários de teste",
+              "Registre execuções e acompanhe o histórico",
+            ].map((step, index) => (
+              <div key={step} className="rounded-xl border border-white/10 bg-black/10 p-4">
+                <span className="mb-3 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/20 text-sm font-semibold text-blue-200">
+                  {index + 1}
+                </span>
+                <p className="text-sm text-gray-200">{step}</p>
+              </div>
+            ))}
+          </div>
+
+          <Link
+            href="/projects"
+            className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-500"
+          >
+            Criar primeiro projeto
+          </Link>
+        </section>
+      </motion.div>
     );
   }
 
