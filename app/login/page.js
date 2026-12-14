@@ -7,16 +7,20 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
 
   async function handleLogin() {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-    });
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: `${window.location.origin}/auth/callback`,
+    },
+  });
 
-    if (error) {
-      alert("Erro ao enviar email");
-    } else {
-      alert("Verifique seu email para login");
-    }
+  if (error) {
+    console.log(error);
+    alert("Erro ao enviar email");
+  } else {
+    alert("Verifique seu email para login");
   }
+}
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
