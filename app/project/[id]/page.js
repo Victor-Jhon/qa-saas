@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -15,36 +15,71 @@ export default function ProjectPage() {
   const [notes, setNotes] = useState(""); // ✅ corrigido
   const [isOpen, setIsOpen] = useState(false);
   const [project, setProject] = useState(null);
+  const [projectError, setProjectError] = useState("");
+  const [testsError, setTestsError] = useState("");
+  const [historyAvailable, setHistoryAvailable] = useState(false);
+  const [checkingHistory, setCheckingHistory] = useState(true);
+  const [historyNotice, setHistoryNotice] = useState("");
   const router = useRouter();
 
-  useEffect(() => {
-    fetchTests();
-    fetchProject();
+  const checkHistoryAvailability = useCallback(async () => {
+    const { error } = await supabase
+      .from("test_executions")
+      .select("id")
+      .limit(1);
+
+    setHistoryAvailable(!error);
+    setCheckingHistory(false);
+    if (error) {
+      setHistoryNotice(`Não foi possível consultar o histórico: ${error.message}`);
+    } else {
+      setHistoryNotice("");
+    }
   }, []);
 
-  async function fetchTests() {
-    const { data } = await supabase
+  const fetchTests = useCallback(async () => {
+    const { data, error } = await supabase
   .from("test_cases")
   .select("*")
   .eq("project_id", projectId)
   .order("created_at", { ascending: true }); // 🔥 aqui
-    setTests(data || []);
-  }
+    if (error) {
+      setTestsError(`Não foi possível carregar os cenários: ${error.message}`);
+      return;
+    }
 
-  async function fetchProject() {
-    const { data } = await supabase
+    setTestsError("");
+    setTests(data || []);
+  }, [projectId]);
+
+  const fetchProject = useCallback(async () => {
+    const { data, error } = await supabase
       .from("projects")
       .select("*")
       .eq("id", projectId)
       .single();
 
+    if (error) {
+      setProjectError(`Não foi possível carregar o projeto: ${error.message}`);
+      return;
+    }
+
+    setProjectError("");
     setProject(data);
-  }
+  }, [projectId]);
+
+  useEffect(() => {
+    Promise.resolve().then(() => Promise.all([
+      fetchTests(),
+      fetchProject(),
+      checkHistoryAvailability(),
+    ]));
+  }, [fetchTests, fetchProject, checkHistoryAvailability]);
 
   async function addTest() {
     if (!title) return;
 
-    await supabase.from("test_cases").insert([
+    const { error } = await supabase.from("test_cases").insert([
       {
         title,
         notes,
@@ -53,9 +88,15 @@ export default function ProjectPage() {
       },
     ]);
 
+    if (error) {
+      alert(`Não foi possível criar o cenário: ${error.message}`);
+      return;
+    }
+
     setTitle("");
     setNotes("");
-    fetchTests();
+    setIsOpen(false);
+    await fetchTests();
   }
 
   // 🔥 clicar no teste = editar observação
@@ -63,42 +104,66 @@ export default function ProjectPage() {
     const newNotes = prompt("Observações:", test.notes || "");
     if (newNotes === null) return;
 
-    await supabase
+    const { error } = await supabase
       .from("test_cases")
       .update({ notes: newNotes })
       .eq("id", test.id);
 
-    fetchTests();
+    if (error) {
+      alert(`Não foi possível salvar as observações: ${error.message}`);
+      return;
+    }
+
+    await fetchTests();
   }
 
   async function deleteTest(id) {
     if (!confirm("Excluir teste?")) return;
 
-    await supabase
+    const { data, error } = await supabase
       .from("test_cases")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
 
-    fetchTests();
+    if (error) {
+      alert(`Não foi possível excluir o cenário. Se houver execuções vinculadas, o banco bloqueia a exclusão para preservar o histórico. Detalhe: ${error.message}`);
+      return;
+    }
+    if (!data) {
+      alert("O cenário não foi excluído. Ele pode não existir ou sua conta não ter permissão.");
+      return;
+    }
+
+    await fetchTests();
   }
 
   async function updateStatus(id, status) {
-    await supabase
-      .from("test_cases")
-      .update({ status })
-      .eq("id", id);
+    if (!historyAvailable) {
+      alert(historyNotice || "O histórico está indisponível; o status não foi alterado.");
+      return;
+    }
 
-    setTests((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, status } : t
-      )
-    );
+    const test = tests.find((item) => item.id === id);
+    const { error } = await supabase.from("test_executions").insert({
+      test_case_id: id,
+      test_case_title: test?.title || "Cenário de teste",
+      result: status,
+    });
+
+    if (error) {
+      alert(`Não foi possível registrar a execução: ${error.message}`);
+      return;
+    }
+
+    await fetchTests();
   }
 
   // ✅ métricas corrigidas
-  const passed = tests.filter((t) => t.status === "passou").length;
-  const failed = tests.filter((t) => t.status === "falhou").length;
-  const pending = tests.filter((t) => t.status === "pendente").length;
+  const passed = tests.filter((t) => t.status?.toLowerCase() === "passou").length;
+  const failed = tests.filter((t) => t.status?.toLowerCase() === "falhou").length;
+  const pending = tests.filter((t) => t.status?.toLowerCase() === "pendente").length;
 
   return (
     <div>
@@ -148,8 +213,25 @@ export default function ProjectPage() {
         </button>
       </div>
 
+      {!historyAvailable && !checkingHistory && historyNotice && (
+        <div className="mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900">
+          {historyNotice}
+        </div>
+      )}
+
+      {(projectError || testsError) && (
+        <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          {projectError || testsError}
+        </div>
+      )}
+
       {/* LISTA */}
       <ul className="space-y-3">
+        {tests.length === 0 && !testsError && (
+          <li className="rounded-lg border border-gray-200 bg-white p-4 text-gray-600">
+            Este projeto ainda não possui cenários.
+          </li>
+        )}
         {tests.map((t) => (
   <li
   key={t.id}
@@ -175,40 +257,43 @@ export default function ProjectPage() {
 
     {/* STATUS BOTÕES */}
     <button
+      disabled={checkingHistory || !historyAvailable}
       onClick={(e) => {
         e.stopPropagation();
         updateStatus(t.id, "passou");
       }}
-      className="w-4 h-4 rounded-full bg-green-500 hover:scale-110 transition"
+      className="w-4 h-4 rounded-full bg-green-500 hover:scale-110 transition disabled:opacity-50"
     />
 
     <button
+      disabled={checkingHistory || !historyAvailable}
       onClick={(e) => {
         e.stopPropagation();
         updateStatus(t.id, "falhou");
       }}
-      className="w-4 h-4 rounded-full bg-red-500 hover:scale-110 transition"
+      className="w-4 h-4 rounded-full bg-red-500 hover:scale-110 transition disabled:opacity-50"
     />
 
     <button
+      disabled={checkingHistory || !historyAvailable}
       onClick={(e) => {
         e.stopPropagation();
         updateStatus(t.id, "pendente");
       }}
-      className="w-4 h-4 rounded-full bg-yellow-500 hover:scale-110 transition"
+      className="w-4 h-4 rounded-full bg-yellow-500 hover:scale-110 transition disabled:opacity-50"
     />
 
     {/* STATUS VISUAL */}
     <span>
-      {t.status === "passou" && (
+      {t.status?.toLowerCase() === "passou" && (
         <Check className="text-green-500 w-5 h-5" />
       )}
 
-      {t.status === "falhou" && (
+      {t.status?.toLowerCase() === "falhou" && (
         <X className="text-red-500 w-5 h-5" />
       )}
 
-      {t.status === "pendente" && (
+      {t.status?.toLowerCase() === "pendente" && (
         <Hourglass className="text-yellow-500 w-5 h-5" />
       )}
     </span>
@@ -266,7 +351,6 @@ export default function ProjectPage() {
               <button
                 onClick={() => {
                   addTest();
-                  setIsOpen(false);
                 }}
                 className="bg-blue-600 text-white px-4 py-2 rounded"
               >

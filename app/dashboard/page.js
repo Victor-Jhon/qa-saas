@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   PieChart,
@@ -15,24 +15,33 @@ export default function Dashboard() {
   const [projects, setProjects] = useState(0);
   const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  async function fetchData() {
-    const { data: projectsData } = await supabase
+  const fetchData = useCallback(async () => {
+    const { data: projectsData, error: projectsError } = await supabase
       .from("projects")
       .select("*");
 
-    const { data: testsData } = await supabase
+    const { data: testsData, error: testsError } = await supabase
       .from("test_cases")
       .select("*");
 
-    setProjects(projectsData?.length || 0);
+    const error = projectsError || testsError;
+    if (error) {
+      setLoadError(`Não foi possível carregar o dashboard: ${error.message}`);
+      setLoading(false);
+      return;
+    }
+
+    setLoadError("");
+    setProjects((projectsData || []).filter((project) => !project.deleted_at).length);
     setTests(testsData || []);
     setLoading(false);
-  }
+  }, []);
+
+  useEffect(() => {
+    Promise.resolve().then(fetchData);
+  }, [fetchData]);
 
   const normalize = (status) =>
     status?.toLowerCase().trim();
@@ -68,6 +77,14 @@ export default function Dashboard() {
         <div className="animate-pulse text-white text-lg">
           Carregando dashboard...
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-gray-900 p-6 text-red-200">
+        {loadError}
       </div>
     );
   }
