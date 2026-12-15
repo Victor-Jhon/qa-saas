@@ -59,29 +59,29 @@ export default function SetPasswordPage() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-lg items-center justify-center">
-      <section className="w-full rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">QA Hub</p>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900">
+      <section className="w-full rounded-2xl border border-white/[.08] bg-[#0f1724] p-7 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">QA Hub</p>
+        <h1 className="mt-2 text-2xl font-bold text-white">
           Configurar senha
         </h1>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-slate-400">
           {ready && email ? `Conta: ${email}` : "Defina uma senha para entrar sem solicitar um link por e-mail."}
         </p>
 
         {!ready ? (
-          <p className="mt-6 text-sm text-gray-500">Validando sua sessão...</p>
+          <p className="mt-6 text-sm text-slate-400">Validando sua sessão...</p>
         ) : errorMessage && !email ? (
           <div className="mt-6 space-y-4">
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p role="alert" className="rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">
               {errorMessage}
             </p>
-            <button onClick={() => router.replace("/login")} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+            <button onClick={() => router.replace("/login")} className="rounded-lg bg-blue-400 px-4 py-2 text-sm font-medium text-[#08101f] hover:bg-blue-300">
               Voltar ao login
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <label className="block text-sm font-medium text-gray-700" htmlFor="new-password">
+            <label className="block text-sm font-medium text-slate-300" htmlFor="new-password">
               Nova senha
             </label>
             <input
@@ -92,10 +92,10 @@ export default function SetPasswordPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20"
             />
 
-            <label className="block text-sm font-medium text-gray-700" htmlFor="confirm-password">
+            <label className="block text-sm font-medium text-slate-300" htmlFor="confirm-password">
               Confirmar senha
             </label>
             <input
@@ -106,16 +106,16 @@ export default function SetPasswordPage() {
               required
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20"
             />
 
-            {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
-            {errorMessage && <p role="alert" className="text-sm text-red-700">{errorMessage}</p>}
+            {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
+            {errorMessage && <p role="alert" className="text-sm text-red-300">{errorMessage}</p>}
 
             <button
               type="submit"
               disabled={saving}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="w-full rounded-lg bg-blue-400 px-4 py-2.5 text-sm font-semibold text-[#08101f] hover:bg-blue-300 disabled:opacity-60"
             >
               {saving ? "Salvando..." : "Salvar senha"}
             </button>

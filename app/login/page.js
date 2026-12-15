@@ -121,14 +121,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="fixed inset-0 z-50 flex min-h-screen items-center justify-center overflow-y-auto bg-[#080808] px-5 py-10 text-white">
+    <main className="fixed inset-0 z-50 flex min-h-screen items-center justify-center overflow-y-auto bg-[#080d16] px-5 py-10 text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
 
-      <section className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-[#151515] p-6 shadow-2xl shadow-black/40">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-orange-700/30 blur-3xl" />
+      <section className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-[#111a29] p-6 shadow-2xl shadow-black/40">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-500/20 blur-3xl" />
 
         <div className="relative">
-          <p className="mb-3 text-2xl font-extrabold tracking-[0.2em] text-orange-200 drop-shadow-[0_0_12px_rgba(251,146,60,0.4)]">
+          <p className="mb-3 text-2xl font-extrabold tracking-[0.2em] text-blue-200 drop-shadow-[0_0_12px_rgba(251,146,60,0.4)]">
             QA HUB
           </p>
           <h1 className="text-lg font-semibold tracking-tight">
@@ -166,7 +166,7 @@ export default function LoginPage() {
 
             {mode === "login" && (
               <div className="flex justify-end">
-                <button type="button" onClick={sendPasswordReset} className="text-[11px] text-orange-200 hover:text-orange-100">
+                <button type="button" onClick={sendPasswordReset} className="text-[11px] text-blue-200 hover:text-blue-100">
                   Esqueci a senha
                 </button>
               </div>
@@ -197,7 +197,7 @@ export default function LoginPage() {
             <div className="mt-4 space-y-2 text-center text-xs">
               <p className="text-neutral-400">
                 Primeiro acesso sem senha?{" "}
-                <button type="button" disabled={isSubmitting} onClick={sendSetupLink} className="text-orange-200 hover:text-orange-100 disabled:opacity-50">
+                <button type="button" disabled={isSubmitting} onClick={sendSetupLink} className="text-blue-200 hover:text-blue-100 disabled:opacity-50">
                   Enviar link para configurar
                 </button>
               </p>
@@ -211,7 +211,7 @@ export default function LoginPage() {
           ) : (
             <p className="mt-4 text-center text-xs text-neutral-400">
               Já tem conta?{" "}
-              <button type="button" onClick={() => { clearFeedback(); setMode("login"); }} className="text-orange-200 hover:text-orange-100">
+              <button type="button" onClick={() => { clearFeedback(); setMode("login"); }} className="text-blue-200 hover:text-blue-100">
                 Entrar
               </button>
             </p>

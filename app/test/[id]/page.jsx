@@ -90,10 +90,10 @@ export default function TestPage() {
   function resultClass(result) {
     const normalizedResult = result?.toLowerCase();
     return {
-      passou: "bg-green-100 text-green-800",
-      falhou: "bg-red-100 text-red-800",
-      pendente: "bg-yellow-100 text-yellow-800",
-    }[normalizedResult] || "bg-gray-100 text-gray-700";
+      passou: "bg-emerald-400/10 text-emerald-300",
+      falhou: "bg-rose-400/10 text-rose-300",
+      pendente: "bg-amber-300/10 text-amber-200",
+    }[normalizedResult] || "bg-white/[.06] text-slate-300";
   }
 
   async function saveNotes() {
@@ -162,53 +162,53 @@ export default function TestPage() {
     await Promise.all([fetchTest(), fetchExecutions()]);
   }
 
-  if (testError && !test) return <p className="p-6 text-red-700">{testError}</p>;
-  if (!test) return <p className="p-6">Carregando...</p>;
+  if (testError && !test) return <p className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-5 text-rose-200">{testError}</p>;
+  if (!test) return <p className="p-5 text-slate-400">Carregando...</p>;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-full bg-[#080d16]">
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
           {!editingTitle ? (
-            <h1 className="text-3xl font-bold text-gray-900">{test.title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-white">{test.title}</h1>
           ) : (
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="text-3xl font-bold text-gray-900 border-b border-gray-300 focus:outline-none focus:border-blue-500 bg-transparent"
+              className="text-2xl font-semibold tracking-tight text-white border-b border-slate-600 focus:outline-none focus:border-blue-400 bg-transparent"
             />
           )}
 
           {!editingTitle ? (
             <button
               onClick={() => setEditingTitle(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition"
+              className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
             >
               Editar
             </button>
           ) : (
             <button
               onClick={saveTitle}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm transition"
+              className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
             >
               Salvar
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-gray-800 font-medium">
+        <div className="flex items-center gap-2 text-slate-200 font-medium">
           {test.status?.toLowerCase() === "passou" && <><Check className="text-green-600 w-5 h-5" /><span>Passou</span></>}
           {test.status?.toLowerCase() === "falhou" && <><X className="text-red-600 w-5 h-5" /><span>Falhou</span></>}
           {test.status?.toLowerCase() === "pendente" && <><Hourglass className="text-yellow-600 w-5 h-5" /><span>Pendente</span></>}
         </div>
       </div>
 
-      <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 max-w-2xl mb-6">
+      <section className="bg-[#0f1724] p-6 rounded-2xl shadow-sm border border-white/[.08] max-w-3xl mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">Última execução</h2>
+            <h2 className="text-lg font-semibold text-slate-200">Última execução</h2>
             {executions[0] && (
-              <p className="text-sm text-gray-500 mt-1">
+              <p className="text-sm text-slate-500 mt-1">
                 {formatExecutionDate(executions[0].executed_at)}
               </p>
             )}
@@ -218,7 +218,7 @@ export default function TestPage() {
               {resultLabel(executions[0].result)}
             </span>
           ) : (
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-slate-500">
               {historyAvailable === null
                 ? "Carregando histórico..."
                 : historyAvailable
@@ -229,23 +229,24 @@ export default function TestPage() {
         </div>
 
         {historyAvailable && (
-          <div className="border-t border-gray-100 pt-4">
-            <h3 className="font-medium text-gray-800 mb-3">Registrar execução</h3>
-            <label className="block text-sm text-gray-600 mb-1" htmlFor="execution-result">
+          <div className="border-t border-white/[.08] pt-4">
+            <h3 className="font-medium text-slate-200 mb-3">Registrar execução</h3>
+            <label className="block text-sm text-slate-400 mb-1" htmlFor="execution-result">
               Resultado
             </label>
             <select
               id="execution-result"
               value={executionResult}
               onChange={(event) => setExecutionResult(event.target.value)}
-              className="border border-gray-300 p-2 w-full mb-3 rounded text-gray-800"
+              style={{ colorScheme: "dark" }}
+              className="border border-white/10 bg-white/[.04] p-2 w-full mb-3 rounded text-white"
             >
-              <option value="">Selecione o resultado</option>
-              <option value="passou">Passou</option>
-              <option value="falhou">Falhou</option>
-              <option value="pendente">Pendente</option>
+              <option value="" className="bg-[#111a29] text-slate-300">Selecione o resultado</option>
+              <option value="passou" className="bg-[#111a29] text-slate-100">Passou</option>
+              <option value="falhou" className="bg-[#111a29] text-slate-100">Falhou</option>
+              <option value="pendente" className="bg-[#111a29] text-slate-100">Pendente</option>
             </select>
-            <label className="block text-sm text-gray-600 mb-1" htmlFor="execution-observations">
+            <label className="block text-sm text-slate-400 mb-1" htmlFor="execution-observations">
               Observações da execução (opcional)
             </label>
             <textarea
@@ -253,13 +254,13 @@ export default function TestPage() {
               value={executionObservations}
               onChange={(event) => setExecutionObservations(event.target.value)}
               rows={3}
-              className="border border-gray-300 p-2 w-full mb-3 rounded text-gray-800"
+              className="border border-white/10 bg-white/[.04] p-2 w-full mb-3 rounded text-white"
               placeholder="Descreva o resultado observado..."
             />
             <button
               onClick={saveExecution}
               disabled={!executionResult || savingExecution}
-              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition"
+              className="bg-blue-400 hover:bg-blue-300 disabled:opacity-50 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
             >
               {savingExecution ? "Salvando..." : "Salvar execução"}
             </button>
@@ -273,27 +274,27 @@ export default function TestPage() {
         )}
       </section>
 
-      <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 max-w-2xl mb-6">
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">
+      <section className="bg-[#0f1724] p-6 rounded-2xl shadow-sm border border-white/[.08] max-w-3xl mb-6">
+        <h2 className="text-lg font-semibold text-slate-200 mb-4">
           Histórico de execuções
         </h2>
         {historyAvailable && executions.length === 0 && (
-          <p className="text-gray-600">Este cenário ainda não possui execuções.</p>
+          <p className="text-slate-400">Este cenário ainda não possui execuções.</p>
         )}
         {historyAvailable && executions.length > 0 && (
           <ol className="space-y-3">
             {executions.map((execution) => (
-              <li key={execution.id} className="border border-gray-200 rounded-lg p-4">
+              <li key={execution.id} className="border border-white/[.08] rounded-xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={`px-3 py-1 rounded-full text-sm font-medium ${resultClass(execution.result)}`}>
                     {resultLabel(execution.result)}
                   </span>
-                  <time className="text-sm text-gray-500" dateTime={execution.executed_at}>
+                  <time className="text-sm text-slate-500" dateTime={execution.executed_at}>
                     {formatExecutionDate(execution.executed_at)}
                   </time>
                 </div>
                 {execution.observations && (
-                  <p className="text-gray-700 mt-3 whitespace-pre-wrap">
+                  <p className="text-slate-300 mt-3 whitespace-pre-wrap">
                     {execution.observations}
                   </p>
                 )}
@@ -302,27 +303,27 @@ export default function TestPage() {
           </ol>
         )}
         {historyAvailable === false && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-400">
             Não foi possível consultar as execuções. Veja o aviso acima para conferir o erro retornado pelo Supabase.
           </p>
         )}
       </section>
 
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 max-w-2xl">
+      <div className="bg-[#0f1724] p-6 rounded-2xl shadow-sm border border-white/[.08] max-w-3xl">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-semibold text-gray-800">Observações</h2>
+          <h2 className="text-lg font-semibold text-slate-200">Observações</h2>
 
           {!editing ? (
             <button
               onClick={() => setEditing(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition"
+              className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
             >
               Editar
             </button>
           ) : (
             <button
               onClick={saveNotes}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm transition"
+              className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
             >
               Salvar
             </button>
@@ -330,14 +331,14 @@ export default function TestPage() {
         </div>
 
         {!editing ? (
-          <p className="text-gray-600 leading-relaxed">
+          <p className="text-slate-400 leading-relaxed">
             {test.notes || "Nenhuma observação adicionada."}
           </p>
         ) : (
           <textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            className="w-full border border-gray-300 rounded-lg p-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full border border-white/10 rounded-lg bg-white/[.04] p-3 text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
             rows={5}
           />
         )}

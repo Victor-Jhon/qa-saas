@@ -4,7 +4,7 @@ import { useCallback, useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Check, X, Hourglass } from "lucide-react";
+import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History } from "lucide-react";
 
 export default function ProjectPage() {
   const params = useParams();
@@ -169,58 +169,63 @@ export default function ProjectPage() {
     <div>
 
       {/* HEADER */}
-      <div className="mb-6 border-b pb-3 flex items-center gap-3">
-        <div className="bg-white text-gray-800 w-10 h-10 flex items-center justify-center rounded-lg">
+      <div className="mb-7 border-b border-white/[.08] pb-5 flex items-center gap-3">
+        <div className="bg-blue-400/10 text-blue-200 border border-blue-300/10 w-10 h-10 flex items-center justify-center rounded-xl">
           📁
         </div>
 
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">
             {project?.name || "Carregando..."}
           </h1>
-          <p className="text-gray-600 text-sm">
+          <p className="text-slate-500 text-sm">
             Gerencie seus casos de teste
           </p>
         </div>
       </div>
 
       {/* MÉTRICAS */}
-      <div className="grid md:grid-cols-3 gap-4 mb-6">
-        <div className="bg-green-500 text-white p-5 rounded-xl">
-          {passed} Passaram
+      <div className="mb-9 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/[.08] bg-[#0f1724] p-4 sm:p-5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-400/10 text-blue-200"><ListChecks size={19} /></span>
+          <div><p className="text-2xl font-semibold leading-none text-white">{tests.length}</p><p className="mt-1.5 text-xs text-slate-500">Total de cenários</p></div>
         </div>
-
-        <div className="bg-red-500 text-white p-5 rounded-xl">
-          {failed} Falharam
+        <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/15 bg-emerald-400/[.035] p-4 sm:p-5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300"><CircleCheck size={19} /></span>
+          <div><p className="text-2xl font-semibold leading-none text-white">{passed}</p><p className="mt-1.5 text-xs text-emerald-200/70">Passaram</p></div>
         </div>
-
-        <div className="bg-yellow-500 text-white p-5 rounded-xl">
-          {pending} Pendentes
+        <div className="flex items-center gap-3 rounded-2xl border border-rose-400/15 bg-rose-400/[.035] p-4 sm:p-5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-400/10 text-rose-300"><CircleX size={19} /></span>
+          <div><p className="text-2xl font-semibold leading-none text-white">{failed}</p><p className="mt-1.5 text-xs text-rose-200/70">Falharam</p></div>
+        </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-300/15 bg-amber-300/[.035] p-4 sm:p-5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200"><Clock3 size={19} /></span>
+          <div><p className="text-2xl font-semibold leading-none text-white">{pending}</p><p className="mt-1.5 text-xs text-amber-100/70">Pendentes</p></div>
         </div>
       </div>
 
       {/* HEADER LISTA */}
-      <div className="flex justify-between items-center mb-4">
-        <h1 className="text-2xl font-bold text-black">
-          Casos de Teste
-        </h1>
-
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-white">Cenários de teste</h2>
+          <p className="mt-1 text-sm text-slate-500">Abra um cenário para consultar detalhes e registrar execuções.</p>
+        </div>
         <button
           onClick={() => setIsOpen(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-400 px-4 py-2.5 text-sm font-semibold text-[#08101f] transition hover:bg-blue-300"
         >
-          + Novo Teste
+          <Plus size={16} /> Novo cenário
         </button>
       </div>
 
       {!historyAvailable && !checkingHistory && historyNotice && (
-        <div className="mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900">
+        <div className="mb-4 rounded-xl border border-amber-300/20 bg-amber-300/[.06] p-3 text-sm text-amber-100">
           {historyNotice}
         </div>
       )}
 
       {(projectError || testsError) && (
-        <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <div className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[.06] p-3 text-sm text-rose-200">
           {projectError || testsError}
         </div>
       )}
@@ -228,91 +233,81 @@ export default function ProjectPage() {
       {/* LISTA */}
       <ul className="space-y-3">
         {tests.length === 0 && !testsError && (
-          <li className="rounded-lg border border-gray-200 bg-white p-4 text-gray-600">
-            Este projeto ainda não possui cenários.
+          <li className="rounded-2xl border border-dashed border-white/[.12] bg-[#0f1724]/60 p-8 text-center">
+            <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-400/10 text-blue-200"><ListChecks size={20} /></span>
+            <p className="font-medium text-slate-200">Nenhum cenário por aqui ainda</p>
+            <p className="mt-1 text-sm text-slate-500">Crie o primeiro cenário para começar a acompanhar os testes deste projeto.</p>
           </li>
         )}
-        {tests.map((t) => (
-  <li
-  key={t.id}
-  onClick={() => router.push(`/test/${t.id}`)}
-  className="flex justify-between items-center bg-white p-4 rounded shadow border cursor-pointer hover:bg-gray-50 transition"
->
+        {tests.map((t) => {
+          const status = t.status?.toLowerCase() || "pendente";
+          const StatusIcon = status === "passou" ? CircleCheck : status === "falhou" ? CircleX : Clock3;
+          const statusStyle = status === "passou"
+            ? "border-emerald-400/20 bg-emerald-400/[.06] text-emerald-300"
+            : status === "falhou"
+            ? "border-rose-400/20 bg-rose-400/[.06] text-rose-300"
+            : "border-amber-300/20 bg-amber-300/[.06] text-amber-200";
+          const statusText = status === "passou" ? "PASSOU" : status === "falhou" ? "FALHOU" : "PENDENTE";
+          const stripeStyle = status === "passou" ? "bg-emerald-400" : status === "falhou" ? "bg-rose-400" : "bg-amber-300";
 
-  {/* CONTEÚDO */}
-  <div>
-    <p className="font-medium text-gray-800">
-      {t.title}
-    </p>
+          return (
+            <li
+              key={t.id}
+              onClick={() => router.push(`/test/${t.id}`)}
+              className="group relative cursor-pointer overflow-hidden rounded-lg border border-white/[.08] bg-[#070b13] transition hover:border-white/[.16]"
+            >
+              <span className={`absolute inset-y-0 left-0 w-1 ${stripeStyle}`} />
+              <div className="p-4 pl-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <h3 className="truncate text-sm font-semibold text-slate-100 group-hover:text-white">{t.title}</h3>
+                    <span className="shrink-0 rounded bg-white/[.06] px-2 py-1 font-mono text-[9px] tracking-wide text-slate-400">CT-{String(t.id).slice(0, 4).toUpperCase()}</span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[10px] font-semibold tracking-wide ${statusStyle}`}>
+                    <StatusIcon size={12} /> {statusText}
+                  </span>
+                </div>
 
-    {t.notes && (
-      <p className="text-sm text-gray-500">
-        {t.notes}
-      </p>
-    )}
-  </div>
+                <p className="mt-2 min-h-5 text-xs leading-5 text-slate-400">
+                  {t.notes || "Sem descrição cadastrada."}
+                </p>
 
-  {/* AÇÕES */}
-  <div className="flex items-center gap-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/[.06] pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {historyAvailable && <span className="inline-flex items-center gap-1 rounded border border-blue-300/10 bg-blue-300/[.04] px-2 py-1 text-[10px] text-blue-200/80"><History size={11} /> Histórico</span>}
+                  </div>
 
-    {/* STATUS BOTÕES */}
-    <button
-      disabled={checkingHistory || !historyAvailable}
-      onClick={(e) => {
-        e.stopPropagation();
-        updateStatus(t.id, "passou");
-      }}
-      className="w-4 h-4 rounded-full bg-green-500 hover:scale-110 transition disabled:opacity-50"
-    />
-
-    <button
-      disabled={checkingHistory || !historyAvailable}
-      onClick={(e) => {
-        e.stopPropagation();
-        updateStatus(t.id, "falhou");
-      }}
-      className="w-4 h-4 rounded-full bg-red-500 hover:scale-110 transition disabled:opacity-50"
-    />
-
-    <button
-      disabled={checkingHistory || !historyAvailable}
-      onClick={(e) => {
-        e.stopPropagation();
-        updateStatus(t.id, "pendente");
-      }}
-      className="w-4 h-4 rounded-full bg-yellow-500 hover:scale-110 transition disabled:opacity-50"
-    />
-
-    {/* STATUS VISUAL */}
-    <span>
-      {t.status?.toLowerCase() === "passou" && (
-        <Check className="text-green-500 w-5 h-5" />
-      )}
-
-      {t.status?.toLowerCase() === "falhou" && (
-        <X className="text-red-500 w-5 h-5" />
-      )}
-
-      {t.status?.toLowerCase() === "pendente" && (
-        <Hourglass className="text-yellow-500 w-5 h-5" />
-      )}
-    </span>
-
-    {/* DELETE */}
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        deleteTest(t.id);
-      }}
-      className="text-red-500 hover:scale-110 transition"
-    >
-      🗑️
-    </button>
-
-  </div>
-
-</li>
-        ))}
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={status}
+                      disabled={checkingHistory || !historyAvailable}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={(event) => updateStatus(t.id, event.target.value)}
+                      aria-label={`Status do cenário ${t.title}`}
+                      style={{ colorScheme: "dark" }}
+                      className="h-7 min-w-24 cursor-pointer rounded border border-white/[.1] bg-[#111a29] px-2 text-[10px] text-slate-300 outline-none transition hover:border-white/20 focus:border-blue-300/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="pendente">Pendente</option>
+                      <option value="passou">Passou</option>
+                      <option value="falhou">Falhou</option>
+                    </select>
+                    <button
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        deleteTest(t.id);
+                      }}
+                      title="Excluir cenário"
+                      aria-label={`Excluir cenário ${t.title}`}
+                      className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       {/* MODAL */}
@@ -322,10 +317,10 @@ export default function ProjectPage() {
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="bg-white p-6 rounded-2xl w-80"
+            className="bg-[#111a29] border border-white/10 p-6 rounded-2xl w-80 text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold mb-4 text-gray-900">
+            <h2 className="text-lg font-semibold mb-4 text-white">
               Novo Teste
             </h2>
 
@@ -333,14 +328,14 @@ export default function ProjectPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Nome do teste"
-              className="border p-2 w-full mb-3 rounded text-gray-900"
+              className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-3 rounded"
             />
 
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Observações..."
-              className="border p-2 w-full mb-4 rounded text-gray-900"
+              className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-4 rounded"
             />
 
             <div className="flex justify-end gap-2">
@@ -352,7 +347,7 @@ export default function ProjectPage() {
                 onClick={() => {
                   addTest();
                 }}
-                className="bg-blue-600 text-white px-4 py-2 rounded"
+                className="bg-blue-400 text-[#08101f] font-semibold px-4 py-2 rounded-lg"
               >
                 Salvar
               </button>

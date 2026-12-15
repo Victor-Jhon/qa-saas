@@ -14,9 +14,6 @@ export default function Home() {
       // 👉 logado
       router.push("/dashboard"); 
       // ou "/dashboard" se preferir
-    } else {
-      // 👉 não logado
-      router.push("/login");
     }
   }, [router]);
 
@@ -24,9 +21,5 @@ export default function Home() {
     Promise.resolve().then(checkUser);
   }, [checkUser]);
 
-  return (
-    <div className="h-screen flex items-center justify-center">
-      <p>Carregando...</p>
-    </div>
-  );
+  return <iframe title="QA Hub" src="/design-preview.html" className="fixed inset-0 h-screen w-screen border-0" />;
 }

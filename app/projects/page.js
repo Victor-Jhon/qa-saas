@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { Pencil, ArrowLeftRight, Archive, RotateCcw, Trash2, Check, X, Clock3 } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
   const [projects, setProjects] = useState([]);
@@ -239,7 +240,7 @@ export function ProjectsView({ initialView = "active" }) {
 
   return (
     <motion.div
-      className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 p-6"
+      className="min-h-full bg-[#080d16]"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
     >
@@ -258,7 +259,7 @@ export function ProjectsView({ initialView = "active" }) {
           }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl"
+          className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-xl"
         >
           + Novo Projeto
         </motion.button>}
@@ -301,51 +302,42 @@ export function ProjectsView({ initialView = "active" }) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
-              whileHover={{ scale: 1.05 }}
-              className={`group backdrop-blur-lg p-5 rounded-2xl text-white border ${
-                status === "falha"
-                  ? "bg-red-500/20 border-red-400/30"
-                  : status === "ok"
-                  ? "bg-green-500/20 border-green-400/30"
-                  : "bg-white/10 border-white/10"
-              }`}
+              whileHover={{ y: -2 }}
+              className="group flex h-full flex-col rounded-xl border border-white/[.08] bg-[#0f1724]/90 p-5 text-white transition-colors hover:border-white/[.14]"
             >
               <div
                 onClick={() => router.push(`/project/${p.id}`)}
-                className="cursor-pointer"
+                className="flex flex-1 cursor-pointer flex-col"
               >
-                <h2 className="font-bold text-lg">
-                  {p.name}
-                </h2>
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="min-h-6 line-clamp-1 font-semibold text-base tracking-tight">{p.name}</h2>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] ${status === "falha" ? "bg-rose-400/10 text-rose-200" : status === "ok" ? "bg-emerald-400/10 text-emerald-200" : "bg-white/[.05] text-slate-400"}`}>
+                    {status === "falha" ? "Com falha" : status === "ok" ? "Sem falhas" : status === "pendente" ? "Pendente" : "Sem cenários"}
+                  </span>
+                </div>
 
-                <p className="text-sm text-gray-300 mt-1 line-clamp-2">
+                <p className="mt-1 min-h-10 line-clamp-2 text-sm leading-5 text-gray-300">
                   {p.description || "Sem descrição"}
                 </p>
 
-                <p className="text-xs mt-3">
-                  {metrics.total} testes •{" "}
-                  <span className="text-green-400">
-                    {metrics.passed} ✔
-                  </span>{" "}
-                  •{" "}
-                  <span className="text-red-400">
-                    {metrics.failed} ✖
-                  </span>{" "}
-                  •{" "}
-                  <span className="text-yellow-400">
-                    {metrics.pending} ⏳
-                  </span>
-                </p>
+                <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-[11px] text-slate-500">
+                  <span>{metrics.total} {metrics.total === 1 ? "cenário" : "cenários"}</span>
+                  <span className="inline-flex items-center gap-1 text-emerald-300/80"><Check size={12} />{metrics.passed}</span>
+                  <span className="inline-flex items-center gap-1 text-rose-300/80"><X size={12} />{metrics.failed}</span>
+                  <span className="inline-flex items-center gap-1 text-amber-200/80"><Clock3 size={12} />{metrics.pending}</span>
+                </div>
               </div>
 
               {/* AÇÕES */}
-              <div className="flex gap-2 mt-4 opacity-0 group-hover:opacity-100 transition">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[.06] pt-3">
                 {view === "active" ? <>
                 <button
                   onClick={() => openEditModal(p)}
-                  className="bg-white/10 hover:bg-white/20 p-2 rounded-lg"
+                  title="Editar projeto"
+                  aria-label={`Editar projeto ${p.name}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[.08] text-slate-400 transition hover:bg-white/[.05] hover:text-white"
                 >
-                  ✏️
+                  <Pencil size={14} />
                 </button>
 
                 <button
@@ -353,20 +345,20 @@ export function ProjectsView({ initialView = "active" }) {
                     setTransferProject(p);
                     setTransferEmail("");
                   }}
-                  className="bg-blue-500/20 hover:bg-blue-500/40 px-3 py-2 rounded-lg text-blue-300 text-sm"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-slate-100"
                 >
-                  Transferir
+                  <ArrowLeftRight size={13} /> Transferir
                 </button>
 
                 <button
                   onClick={() => archiveProject(p.id)}
-                  className="bg-yellow-500/20 hover:bg-yellow-500/40 px-3 py-2 rounded-lg text-yellow-300 text-sm"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-slate-100"
                 >
-                  Arquivar
+                  <Archive size={13} /> Arquivar
                 </button>
                 </> : <>
-                  <button onClick={() => restoreProject(p.id)} className="bg-blue-500/20 hover:bg-blue-500/40 px-3 py-2 rounded-lg text-blue-300 text-sm">Restaurar</button>
-                  <button onClick={() => permanentlyDeleteProject(p.id)} className="bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg text-red-300 text-sm">Excluir definitivamente</button>
+                  <button onClick={() => restoreProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-white"><RotateCcw size={13} /> Restaurar</button>
+                  <button onClick={() => permanentlyDeleteProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-400/15 px-2.5 text-xs text-rose-300/80 transition hover:bg-rose-400/[.08] hover:text-rose-200"><Trash2 size={13} /> Excluir</button>
                 </>}
               </div>
             </motion.div>
@@ -386,10 +378,10 @@ export function ProjectsView({ initialView = "active" }) {
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="bg-white p-6 rounded-2xl w-80"
+            className="bg-[#111a29] border border-white/10 p-6 rounded-2xl w-80 text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold mb-4 text-gray-900">
+            <h2 className="text-lg font-semibold mb-4 text-slate-100">
               {editingProject ? "Editar Projeto" : "Novo Projeto"}
             </h2>
 
@@ -397,14 +389,14 @@ export function ProjectsView({ initialView = "active" }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome"
-              className="border p-2 w-full mb-3 rounded"
+              className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-3 rounded"
             />
 
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrição"
-              className="border p-2 w-full mb-4 rounded"
+              className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-4 rounded"
             />
 
             <div className="flex justify-end gap-2">
@@ -414,7 +406,7 @@ export function ProjectsView({ initialView = "active" }) {
 
               <button
                 onClick={saveProject}
-                className="bg-blue-600 text-white px-4 py-2 rounded"
+                className="bg-blue-400 text-[#08101f] font-semibold px-4 py-2 rounded-lg"
               >
                 Salvar
               </button>
@@ -430,16 +422,16 @@ export function ProjectsView({ initialView = "active" }) {
         >
           <form
             onSubmit={transferProjectOwnership}
-            className="bg-white p-6 rounded-2xl w-full max-w-md"
+              className="bg-[#111a29] border border-white/10 p-6 rounded-2xl w-full max-w-md text-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold mb-2 text-gray-900">
+            <h2 className="text-lg font-semibold mb-2 text-slate-100">
               Transferir projeto
             </h2>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="text-sm text-slate-400 mb-4">
               O novo proprietário precisa já ter uma conta no QA Hub. Após a transferência, você perderá acesso ao projeto, cenários e histórico.
             </p>
-            <label htmlFor="transfer-owner-email" className="block text-sm text-gray-700 mb-1">
+            <label htmlFor="transfer-owner-email" className="block text-sm text-slate-300 mb-1">
               Email do novo proprietário
             </label>
             <input
@@ -449,21 +441,21 @@ export function ProjectsView({ initialView = "active" }) {
               value={transferEmail}
               onChange={(event) => setTransferEmail(event.target.value)}
               placeholder="pessoa@exemplo.com"
-              className="border p-2 w-full mb-5 rounded text-gray-900"
+              className="border border-white/10 bg-white/[.04] p-2 w-full mb-5 rounded text-white placeholder:text-slate-500"
             />
             <div className="flex justify-end gap-3">
               <button
                 type="button"
                 disabled={isTransferring}
                 onClick={() => setTransferProject(null)}
-                className="text-gray-700 disabled:opacity-50"
+                className="text-slate-300 disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!transferEmail.trim() || isTransferring}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded disabled:opacity-50"
+                className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
               >
                 {isTransferring ? "Transferindo..." : "Transferir projeto"}
               </button>
