@@ -1,94 +1,163 @@
-🚀 QA Hub Platform
+# QA Hub
 
-Plataforma SaaS desenvolvida para gerenciamento e automação de testes de software, com foco em qualidade, produtividade e rastreabilidade de projetos.
+Aplicação web para organizar projetos de QA, cadastrar cenários, registrar execuções e acompanhar resultados. Projetos podem ser compartilhados com outras contas: proprietário e membros trabalham nos mesmos cenários, e as atividades do projeto ficam visíveis em notificações.
 
-⸻
+## Índice
 
-📌 Sobre o projeto
+- [O que o aplicativo oferece](#o-que-o-aplicativo-oferece)
+- [Tecnologias](#tecnologias)
+- [Executar localmente](#executar-localmente)
+- [Rotas principais](#rotas-principais)
+- [Como funciona o compartilhamento](#como-funciona-o-compartilhamento)
+- [Notificações](#notificações)
+- [Perfil e autenticação](#perfil-e-autenticação)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Supabase e etapas SQL](#supabase-e-etapas-sql)
+- [Comandos disponíveis](#comandos-disponíveis)
 
-Este projeto tem como objetivo facilitar o fluxo de criação, execução e acompanhamento de testes de software dentro de equipes de desenvolvimento e QA.
+## O que o aplicativo oferece
 
-A aplicação permite criar projetos, organizar testes e acompanhar o status de execução de forma simples e eficiente.
+- Página de apresentação e páginas de prévia visual do QA Hub.
+- Autenticação por e-mail e senha, cadastro, recuperação de senha e primeiro acesso por link enviado por e-mail.
+- Projetos com criação, edição, arquivamento, restauração e exclusão permanente conforme as regras atuais do banco.
+- Cenários de teste com título, observações e situação atual.
+- Histórico de execuções com resultado e observações, incluindo registro de falhas.
+- Dashboard com projetos ativos, projetos compartilhados, quantidade de cenários e resultados.
+- Compartilhamento de projeto com uma conta identificada por e-mail, lista de pessoas com acesso e remoção de membros pelo proprietário.
+- Notificações no sino do cabeçalho para atividades nos projetos compartilhados.
+- Nome de exibição editável no perfil; quando não há nome cadastrado, as telas mostram o e-mail.
+- Interface responsiva em português brasileiro, com tema escuro.
 
-⸻
+## Tecnologias
 
-⚙️ Funcionalidades
+- Next.js 16 com App Router e JavaScript.
+- React 19.
+- Tailwind CSS 4.
+- Supabase Auth, PostgREST e PostgreSQL com Row Level Security (RLS).
+- Recharts para gráficos, Framer Motion para transições e Lucide para ícones.
 
-* 📁 Criação e gerenciamento de projetos
-* 🧪 Criação de casos de teste
-* ✅ Status de execução (pendente, em andamento, concluído)
-* ✏️ Edição e exclusão de projetos e testes
-* 📊 Visão geral dos testes por projeto
-* 🔐 Autenticação de usuários (caso esteja implementado)
-* 🌐 Interface web moderna e responsiva
+## Executar localmente
 
-⸻
+Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
 
-🛠️ Tecnologias utilizadas
+1. Instale as dependências:
 
-* Next.js
-* React
-* TypeScript
-* Tailwind CSS
-* Supabase (ou backend escolhido)
-* PostgreSQL
+   ```bash
+   npm install
+   ```
 
-🚧 Melhorias futuras
+2. Crie `.env.local` na raiz com as credenciais públicas do projeto Supabase:
 
-* 📈 Dashboard com métricas avançadas de QA
-* 🤖 Integração com IA para geração de casos de teste
-* 🔔 Sistema de notificações
-* 👥 Controle de permissões por equipe
-* 📱 Melhorias na versão mobile
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA_ANON
+   ```
 
-⸻
+   O cliente Supabase é criado em `lib/supabase.js`. Não coloque chaves `service_role` no navegador e não envie `.env.local` ao Git.
 
-👨‍💻 Autor
+3. Inicie o servidor de desenvolvimento:
 
-Desenvolvido por Victor Jhon
-Projeto pessoal focado em aprendizado e evolução na área de QA e desenvolvimento de software.
+   ```bash
+   npm run dev
+   ```
 
-⸻
+4. Abra <http://localhost:3000>.
 
-📄 Licença
+A raiz apresenta `public/design-preview.html`. Uma segunda prévia de interface fica em `public/app-preview.html`. A área autenticada usa os componentes React em `app/`.
 
-Este projeto está sob a licença MIT.
+## Rotas principais
 
+| Rota | Função |
+| --- | --- |
+| `/` | Apresentação visual do QA Hub. Usuários autenticados são encaminhados ao dashboard. |
+| `/login` | Entrar, criar conta, solicitar primeiro acesso e recuperar senha. |
+| `/auth/callback` | Validar o link/código enviado pelo Supabase Auth e concluir a sessão. |
+| `/set-password` | Definir ou redefinir a senha após abrir um link válido. |
+| `/dashboard` | Resumo de projetos e cenários. |
+| `/projects` | Projetos ativos, compartilhamento e gestão de membros. |
+| `/archived` | Projetos arquivados e ações de restauração/exclusão. |
+| `/project/[id]` | Cenários associados a um projeto e registro de resultados. |
+| `/test/[id]` | Detalhes de um cenário e histórico de execuções. |
 
+O layout compartilhado em `app/layout.js` controla a sessão, a navegação, o perfil e o sino de notificações. A validação de acesso aos dados é feita no Supabase pelas políticas RLS; esconder um botão no navegador não substitui essa proteção.
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+## Como funciona o compartilhamento
 
-## Getting Started
+`projects.owner_id` continua identificando o proprietário. A tabela `project_members` associa outros usuários aos projetos sem transferir a propriedade.
 
-First, run the development server:
+| Ação | Proprietário | Membro |
+| --- | --- | --- |
+| Ver projeto e seus cenários | Sim | Sim |
+| Criar e editar cenários | Sim | Sim |
+| Registrar execuções | Sim | Sim |
+| Ver pessoas com acesso | Sim | Sim |
+| Compartilhar ou remover membros | Sim | Não |
+| Arquivar/restaurar projeto | Sim | Não |
+| Excluir cenário ou projeto | Conforme regras do projeto | Não |
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+O compartilhamento inicial procura uma conta pelo e-mail. O proprietário vê a lista de pessoas; membros também podem abrir **Pessoas** para identificar proprietário e colegas. O dashboard considera compartilhado um projeto ativo tanto para o membro quanto para o proprietário que o compartilhou.
+
+O banco aplica as permissões sobre projetos, cenários e execuções. Funções RPC validam a identidade do usuário ao compartilhar, listar ou remover membros. Consulte [docs/project-sharing-map.md](docs/project-sharing-map.md) para o fluxo e as regras com mais detalhe.
+
+## Notificações
+
+O sino lista atividades dos projetos compartilhados e mostra a quantidade não lida. A lista é atualizada ao abrir o sino e por consulta periódica a cada 30 segundos. Abrir um aviso leva ao projeto e marca o aviso como lido; também é possível marcar os avisos listados como lidos.
+
+O banco registra:
+
+- Inclusão e remoção de membros.
+- Renomeação, alteração da descrição, arquivamento e restauração de projeto.
+- Criação, edição de título/observações e remoção de cenários.
+- Execuções registradas; uma execução com resultado `falhou` aparece como falha.
+
+O proprietário e os membros ativos recebem as notificações. Atividades comuns só são armazenadas quando o projeto está compartilhado; alterações de membros são registradas durante a entrada/saída. A tabela tem RLS para que cada conta leia e marque como lidas apenas as próprias notificações.
+
+## Perfil e autenticação
+
+O avatar no cabeçalho ou o botão **Meu perfil** abre a edição do nome de exibição. O nome é salvo nos metadados do Supabase Auth (`full_name` e `name`) e usado nas listas de participantes e notificações, com e-mail como alternativa.
+
+No login, **Primeiro acesso? Receber link para criar senha** abre um campo independente para o e-mail. O link pode iniciar uma conta ou permitir a configuração da senha de uma conta existente. A confirmação é tratada pelo callback e a senha é definida em `/set-password`.
+
+## Estrutura do repositório
+
+```text
+app/
+  auth/callback/       Callback dos links de autenticação
+  archived/            Projetos arquivados
+  dashboard/           Dashboard e métricas
+  login/               Login, cadastro e primeiro acesso
+  project/[id]/        Cenários de um projeto
+  projects/            Lista de projetos e compartilhamento
+  set-password/        Configuração de senha por link
+  test/[id]/           Detalhe do cenário e histórico
+  NotificationBell.js  Sino e lista de notificações
+  layout.js            Sessão, navegação, perfil e notificações
+  page.js              Página inicial
+lib/supabase.js        Cliente Supabase do navegador
+public/                Pré-visualizações HTML e arquivos estáticos
+supabase/              Etapas SQL, políticas, funções e triggers
+ docs/                  Documentação complementar
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Supabase e etapas SQL
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Os arquivos em `supabase/` são scripts para revisão e execução no SQL Editor; não são executados automaticamente pelo Next.js. Alguns scripts são etapas únicas e param se detectarem objetos existentes. Não os execute novamente sem conferir o estado do banco.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+As etapas de compartilhamento e notificações confirmadas nesta implementação foram executadas no projeto Supabase:
 
-## Learn More
+1. `project_sharing_stage.sql` — tabela de membros, RPCs e políticas de acesso compartilhado.
+2. `project_sharing_people_stage.sql` — RPC segura para listar proprietário e membros ativos de um projeto.
+3. `project_notifications_stage.sql` — tabela de notificações, RLS e triggers de atividade.
 
-To learn more about Next.js, take a look at the following resources:
+Outros scripts documentam a preparação de propriedade, histórico de execução, sincronização de status, arquivamento e rotinas antigas de transferência. Eles podem depender da estrutura atual ou ser etapas mutuamente exclusivas. Consulte cada cabeçalho SQL e valide o banco antes de executar qualquer um.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Comandos disponíveis
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run dev    # servidor local em http://localhost:3000
+npm run build  # build de produção
+npm run start  # servidor de produção
+npm run lint   # ESLint
+```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Não há uma suíte de testes automatizados configurada atualmente.

@@ -19,6 +19,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState("login");
+  const [showSetupForm, setShowSetupForm] = useState(false);
+  const [setupEmail, setSetupEmail] = useState("");
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,7 +77,7 @@ export default function LoginPage() {
   }
 
   async function sendSetupLink() {
-    if (!email.trim() || isSubmitting) {
+    if (!setupEmail.trim() || isSubmitting) {
       setErrorMessage("Informe seu e-mail primeiro.");
       return;
     }
@@ -83,9 +85,9 @@ export default function LoginPage() {
     setIsSubmitting(true);
     clearFeedback();
     const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
+      email: setupEmail.trim(),
       options: {
-        shouldCreateUser: false,
+        shouldCreateUser: true,
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/set-password`,
       },
     });
@@ -96,7 +98,7 @@ export default function LoginPage() {
       return;
     }
 
-    setMessage("Se a conta existir, enviaremos um link seguro para configurar ou redefinir sua senha.");
+    setMessage("Se o e-mail puder ser usado, enviaremos um link seguro para primeiro acesso ou configuração da senha.");
   }
 
   async function sendPasswordReset() {
@@ -194,16 +196,33 @@ export default function LoginPage() {
           </form>
 
           {mode === "login" ? (
-            <div className="mt-4 space-y-2 text-center text-xs">
-              <p className="text-neutral-400">
-                Primeiro acesso sem senha?{" "}
-                <button type="button" disabled={isSubmitting} onClick={sendSetupLink} className="text-blue-200 hover:text-blue-100 disabled:opacity-50">
-                  Enviar link para configurar
+            <div className="mt-4 space-y-3 text-center text-xs">
+              <button
+                type="button"
+                onClick={() => { clearFeedback(); setShowSetupForm((visible) => !visible); }}
+                className="w-full rounded-lg border border-blue-300/20 bg-blue-300/[.06] px-3 py-2.5 font-medium text-blue-100 transition hover:bg-blue-300/[.1]"
+              >
+                Primeiro acesso? Receber link para criar senha
+              </button>
+              {showSetupForm && <div className="space-y-2 rounded-lg border border-white/10 bg-black/10 p-3 text-left">
+                <label htmlFor="setup-email" className="block text-neutral-300">Informe seu e-mail para entrar ou criar a conta</label>
+                <input
+                  id="setup-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={setupEmail}
+                  onChange={(event) => setSetupEmail(event.target.value)}
+                  placeholder="seu@email.com"
+                  className="w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/30"
+                />
+                <button type="button" disabled={isSubmitting || !setupEmail.trim()} onClick={sendSetupLink} className="w-full rounded-lg bg-blue-300 px-3 py-2.5 font-medium text-[#08101f] transition hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-50">
+                  {isSubmitting ? "Enviando..." : "Enviar link de primeiro acesso"}
                 </button>
-              </p>
+              </div>}
               <p className="text-neutral-500">
                 Ainda não tem conta?{" "}
-                <button type="button" onClick={() => { clearFeedback(); setMode("signup"); }} className="text-neutral-300 hover:text-white">
+                <button type="button" onClick={() => { clearFeedback(); setShowSetupForm(false); setMode("signup"); }} className="text-neutral-300 hover:text-white">
                   Criar conta
                 </button>
               </p>
@@ -211,7 +230,7 @@ export default function LoginPage() {
           ) : (
             <p className="mt-4 text-center text-xs text-neutral-400">
               Já tem conta?{" "}
-              <button type="button" onClick={() => { clearFeedback(); setMode("login"); }} className="text-blue-200 hover:text-blue-100">
+              <button type="button" onClick={() => { clearFeedback(); setShowSetupForm(false); setMode("login"); }} className="text-blue-200 hover:text-blue-100">
                 Entrar
               </button>
             </p>

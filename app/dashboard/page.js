@@ -5,23 +5,27 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { motion } from "framer-motion";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import { FolderKanban, ListChecks, CircleCheck, CircleX, Clock3, ArrowUpRight, LayoutDashboard } from "lucide-react";
-
-const statusColors = ["#7aa2f7", "#fb7185", "#fbbf24"];
+import { FolderKanban, ListChecks, CircleCheck, CircleX, Clock3, ArrowUpRight, UsersRound } from "lucide-react";
 
 export default function Dashboard() {
   const [projects, setProjects] = useState([]);
+  const [sharedProjectsCount, setSharedProjectsCount] = useState(0);
   const [tests, setTests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
   const fetchData = useCallback(async () => {
-    const [{ data: projectData, error: projectError }, { data: testData, error: testError }] = await Promise.all([
+    const [
+      { data: projectData, error: projectError },
+      { data: testData, error: testError },
+      { data: userData, error: userError },
+    ] = await Promise.all([
       supabase.from("projects").select("*").order("created_at", { ascending: false }),
       supabase.from("test_cases").select("*"),
+      supabase.auth.getUser(),
     ]);
 
-    const error = projectError || testError;
+    const error = projectError || testError || userError;
     if (error) {
       setLoadError(`Não foi possível carregar o dashboard: ${error.message}`);
       setLoading(false);
@@ -29,7 +33,27 @@ export default function Dashboard() {
     }
 
     setLoadError("");
-    setProjects((projectData || []).filter((project) => !project.deleted_at));
+    const activeProjects = (projectData || []).filter((project) => !project.deleted_at);
+    const ownedProjects = activeProjects.filter((project) => project.owner_id === userData.user?.id);
+    const [{ data: memberRows, error: memberError }, ownedMemberResults] = await Promise.all([
+      supabase.from("project_members").select("project_id"),
+      Promise.all(ownedProjects.map((project) => supabase.rpc("list_project_members", { p_project_id: project.id }))),
+    ]);
+
+    const sharingError = memberError || ownedMemberResults.find((result) => result.error)?.error;
+    if (sharingError) {
+      setLoadError(`Não foi possível carregar os projetos compartilhados: ${sharingError.message}`);
+      setLoading(false);
+      return;
+    }
+
+    const sharedProjectIds = new Set((memberRows || []).map((member) => member.project_id));
+    ownedProjects.forEach((project, index) => {
+      if ((ownedMemberResults[index].data || []).length > 0) sharedProjectIds.add(project.id);
+    });
+
+    setProjects(activeProjects);
+    setSharedProjectsCount(activeProjects.filter((project) => sharedProjectIds.has(project.id)).length);
     setTests(testData || []);
     setLoading(false);
   }, []);
@@ -87,8 +111,9 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <MetricCard icon={FolderKanban} label="Projetos ativos" value={projects.length} color="blue" />
+        <MetricCard icon={UsersRound} label="Projetos compartilhados" value={sharedProjectsCount} color="blue" />
         <MetricCard icon={ListChecks} label="Cenários de teste" value={total} color="blue" />
         <MetricCard icon={CircleCheck} label="Passaram" value={passed} color="green" />
         <MetricCard icon={CircleX} label="Falharam" value={failed} color="red" />

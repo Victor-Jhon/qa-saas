@@ -5,7 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useEffect, useState } from "react";
-import { Archive, FolderKanban, FlaskConical, LayoutDashboard, LogOut } from "lucide-react";
+import { Archive, CircleUserRound, FolderKanban, FlaskConical, LayoutDashboard, LogOut, Save, X } from "lucide-react";
+import NotificationBell from "./NotificationBell";
+
+function getDisplayName(authUser) {
+  return authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || "";
+}
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
@@ -13,6 +18,11 @@ export default function RootLayout({ children }) {
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
+  const [profileError, setProfileError] = useState("");
 
   // ðŸ”¥ AUTH CORRIGIDO (sem bugs de hydration)
   useEffect(() => {
@@ -26,6 +36,7 @@ export default function RootLayout({ children }) {
       if (!mounted) return;
 
       setUser(session?.user ?? null);
+      setProfileName(getDisplayName(session?.user));
       setLoading(false);
     }
 
@@ -34,6 +45,7 @@ export default function RootLayout({ children }) {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setUser(session?.user ?? null);
+        setProfileName(getDisplayName(session?.user));
       }
     );
 
@@ -46,6 +58,26 @@ export default function RootLayout({ children }) {
   async function handleLogout() {
     await supabase.auth.signOut();
     router.push("/login");
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (savingProfile) return;
+    setSavingProfile(true);
+    setProfileError("");
+    setProfileMessage("");
+    const savedName = profileName.trim() || null;
+    const { data, error } = await supabase.auth.updateUser({
+      data: { full_name: savedName, name: savedName },
+    });
+    setSavingProfile(false);
+    if (error) {
+      setProfileError(error.message);
+      return;
+    }
+    setUser(data.user);
+    setProfileName(getDisplayName(data.user));
+    setProfileMessage("Nome atualizado.");
   }
 
   function linkClass(path) {
@@ -116,8 +148,12 @@ export default function RootLayout({ children }) {
 
               <div className="mt-auto rounded-xl border border-white/[.07] bg-white/[.025] p-3">
                 <p className="mb-3 truncate text-xs text-slate-400">
-                  {user?.email}
+                  {getDisplayName(user) || user?.email}
                 </p>
+
+                <button type="button" onClick={() => { setProfileMessage(""); setProfileError(""); setProfileOpen(true); }} className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[.08] py-2 text-xs text-slate-300 transition hover:bg-white/[.05]">
+                  <CircleUserRound size={14} /> Meu perfil
+                </button>
 
                 <button
                   onClick={handleLogout}
@@ -134,7 +170,12 @@ export default function RootLayout({ children }) {
           <div className="flex min-w-0 flex-1 flex-col">
             {pathname !== "/" && <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-white/[.07] bg-[#080d16]/90 px-5 backdrop-blur-xl lg:px-9">
               <div className="text-xs text-slate-500">Workspace <span className="px-1.5">/</span><span className="text-slate-300">QA Hub</span></div>
-              {user && <div className="flex h-8 w-8 items-center justify-center rounded-full border border-blue-300/20 bg-blue-400/10 text-[10px] font-semibold text-blue-200">{user.email?.slice(0, 2).toUpperCase()}</div>}
+              {user && <div className="flex items-center gap-2">
+                <NotificationBell userId={user.id} />
+                <button type="button" onClick={() => { setProfileMessage(""); setProfileError(""); setProfileOpen(true); }} title="Meu perfil" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/20 bg-blue-400/10 text-[10px] font-semibold text-blue-200">
+                  {(getDisplayName(user) || user.email || "QA").slice(0, 2).toUpperCase()}
+                </button>
+              </div>}
             </header>}
 
             {user && pathname !== "/login" && <nav className="flex gap-2 overflow-x-auto border-b border-white/[.07] px-5 py-2 lg:hidden">
@@ -149,6 +190,26 @@ export default function RootLayout({ children }) {
 
           </div>
         </div>
+        {user && profileOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={() => setProfileOpen(false)}>
+          <form onSubmit={saveProfile} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111a29] p-5 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold">Meu perfil</h2>
+                <p className="mt-1 text-xs text-slate-400">Este nome será exibido para as pessoas dos seus projetos.</p>
+              </div>
+              <button type="button" onClick={() => setProfileOpen(false)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white/[.06] hover:text-white"><X size={16} /></button>
+            </div>
+            <label htmlFor="profile-name" className="mb-1.5 block text-xs text-slate-300">Nome de exibição</label>
+            <input id="profile-name" value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} placeholder="Como quer aparecer nos projetos" className="w-full rounded-lg border border-white/10 bg-white/[.06] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-300/40" />
+            <p className="mt-1.5 text-[11px] text-slate-500">Se ficar vazio, será exibido seu e-mail.</p>
+            {profileMessage && <p role="status" className="mt-3 text-xs text-emerald-300">{profileMessage}</p>}
+            {profileError && <p role="alert" className="mt-3 text-xs text-rose-300">{profileError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setProfileOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/[.04]">Fechar</button>
+              <button type="submit" disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-300 px-3 py-2 text-xs font-medium text-[#08101f] hover:bg-blue-200 disabled:opacity-50"><Save size={13} /> {savingProfile ? "Salvando..." : "Salvar"}</button>
+            </div>
+          </form>
+        </div>}
       </body>
     </html>
   );

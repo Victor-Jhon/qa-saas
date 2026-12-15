@@ -1,107 +1,122 @@
-# Proposta: compartilhar projetos do QA Hub
+# Compartilhamento de projetos — QA Hub
 
-Este documento descreve uma proposta para permitir que o proprietario de um projeto compartilhe o acesso com outra conta do QA Hub. E somente um mapeamento para revisao: nao altera o aplicativo nem o Supabase.
+Este documento registra o modelo de acesso implementado, as decisões aprovadas e as etapas SQL relacionadas ao compartilhamento. Ele substitui o mapeamento inicial, que descrevia a funcionalidade como uma proposta.
 
-## Objetivo
+## Objetivo e estado
 
-Compartilhar um projeto sem trocar seu proprietario. O proprietario e o membro conseguem consultar o projeto, criar cenarios de teste e registrar execucoes. O acesso a um projeto compartilhado nao deve revelar os demais projetos do proprietario.
+O proprietário pode dar acesso a um projeto sem transferir sua propriedade. Proprietário e membros podem trabalhar nos cenários e execuções do projeto. Os membros não recebem acesso aos outros projetos do proprietário.
 
-## Como funciona hoje
+O compartilhamento, a listagem de pessoas e as notificações de atividade estão implementados no aplicativo. O usuário confirmou a execução bem-sucedida no Supabase (`Success. No rows returned`) das etapas:
 
-- `projects.owner_id` define um unico proprietario.
-- As politicas registradas em `supabase/owner_isolation_rls.sql` permitem acesso a projetos somente ao proprietario.
-- Os cenarios pertencem ao projeto por `test_cases.project_id`, atualmente do tipo `TEXT`.
-- A etapa de historico em `supabase/test_executions_stage.sql` tambem valida o proprietario antes de permitir leitura ou registro de execucoes.
-- A acao atual `Transferir` troca `owner_id`; depois disso, o proprietario anterior perde acesso.
+- `supabase/project_sharing_stage.sql`
+- `supabase/project_sharing_people_stage.sql`
+- `supabase/project_notifications_stage.sql`
 
-## Modelo proposto
+## Modelo de dados
 
-Manter `projects.owner_id` como proprietario e criar uma tabela `project_members` para os acessos compartilhados:
+### `projects`
 
-| Campo | Finalidade |
+`owner_id` identifica quem mantém a propriedade e as ações administrativas do projeto.
+
+### `project_members`
+
+| Campo | Uso |
 | --- | --- |
-| `project_id` | Projeto compartilhado |
-| `user_id` | Conta que recebeu acesso |
-| `role` | Permissao do membro; inicialmente `editor` |
-| `invited_by` | Proprietario que concedeu acesso |
-| `created_at` | Data em que o acesso foi concedido |
+| `project_id` | Projeto ao qual a pessoa tem acesso. |
+| `user_id` | Conta que recebeu acesso. |
+| `role` | Papel inicial `editor`. |
+| `invited_by` | Conta que concedeu o acesso. |
+| `created_at` | Data de inclusão. |
 
-A combinacao de `project_id` e `user_id` deve ser unica. Um proprietario nao precisa de uma linha propria em `project_members`.
+A combinação `project_id` e `user_id` é única. O proprietário não precisa estar cadastrado como membro.
 
-### Fluxo inicial recomendado
+### `project_notifications`
 
-1. O proprietario escolhe **Compartilhar** no cartao do projeto.
-2. Informa o email de uma conta ja cadastrada no QA Hub.
-3. O servidor confere se quem compartilha e realmente o proprietario e adiciona o membro.
-4. O membro passa a ver aquele projeto na lista e no dashboard.
-5. Ambos podem criar cenarios e registrar resultados e observacoes de execucao.
-6. O proprietario pode remover o acesso depois. A propriedade e os dados continuam com ele.
+Cada atividade cria uma linha para cada participante do projeto. A tabela armazena o projeto, a pessoa que realizou a ação, um resumo, a data e `read_at`. A política RLS limita leitura e atualização às notificações da própria conta. O aplicativo só tem permissão para atualizar `read_at`.
 
-Para a primeira versao, compartilhar apenas com uma conta existente evita depender de envio de email ou de um fluxo separado de aceitacao de convite. Se o email ainda nao tiver uma conta, a interface deve informar isso e pedir que a pessoa se cadastre antes.
+## Permissões
 
-## Permissoes propostas
-
-| Acao | Proprietario | Membro editor |
+| Ação | Proprietário | Membro editor |
 | --- | --- | --- |
-| Ver projeto e seus cenarios | Sim | Sim |
-| Criar cenarios | Sim | Sim |
-| Editar titulo e observacoes do cenario | Sim | Sim |
-| Registrar execucao e observacoes | Sim | Sim |
-| Excluir cenario | Sim | Nao, inicialmente |
-| Arquivar ou restaurar projeto | Sim | Nao |
-| Compartilhar ou remover membros | Sim | Nao |
-| Transferir propriedade | Sim | Nao |
-| Excluir projeto | Sim, conforme regras atuais | Nao |
+| Consultar projeto e cenários | Sim | Sim |
+| Criar e editar cenários | Sim | Sim |
+| Registrar e consultar execuções | Sim | Sim |
+| Ver proprietário e membros | Sim | Sim |
+| Compartilhar ou remover membro | Sim | Não |
+| Arquivar e restaurar projeto | Sim | Não |
+| Excluir cenário ou projeto | Conforme as regras do banco | Não |
 
-Manter exclusao, arquivamento e gestao de acesso com o proprietario reduz o risco de um membro remover dados ou retirar o acesso de todos. A permissao de editar cenarios existentes pode ser limitada ao proprietario caso se prefira que membros apenas criem e executem.
+As políticas RLS do Supabase são a barreira efetiva de segurança. A interface também oculta ações administrativas de membros, mas essa ocultação não substitui as políticas do banco.
 
-## Mudancas tecnicas necessarias
+## Fluxo de compartilhamento
 
-### Supabase e seguranca
+1. O proprietário abre **Compartilhar** no cartão do projeto.
+2. Informa o e-mail de uma conta QA Hub já cadastrada.
+3. A RPC `share_project_with_email` valida a sessão e a propriedade e inclui o usuário em `project_members`.
+4. O projeto aparece para a pessoa membro, que pode criar/editar cenários e registrar execuções.
+5. A opção **Pessoas** abre uma janela com proprietário e membros, disponível para todos os participantes.
+6. O proprietário pode remover o acesso de um membro. O projeto, os cenários e o histórico permanecem.
 
-- Criar `project_members` com chaves estrangeiras, unicidade e RLS habilitada.
-- Permitir que um usuario leia seus proprios acessos; a listagem de membros do projeto pode ser fornecida por uma funcao restrita ao proprietario.
-- Criar funcoes seguras para adicionar e remover membros por email. Elas devem validar a sessao, a propriedade, o projeto e impedir compartilhar consigo mesmo.
-- Atualizar as politicas de `projects` para leitura pelo proprietario ou membro, mantendo insercao, arquivamento, exclusao e alteracao de `owner_id` sob controle do proprietario.
-- Atualizar as politicas de `test_cases` para que membros leiam, criem e editem cenarios somente nos projetos compartilhados.
-- Atualizar leitura e insercao em `test_executions` para membros. `executed_by` continua vindo de `auth.uid()` para identificar quem registrou o resultado.
-- Preservar o historico append-only e os triggers de sincronizacao de status.
-- Revalidar os grants e as politicas existentes para evitar que uma politica permissiva antiga abra acesso alem do esperado.
+Para uma pessoa que ainda não tem conta, o primeiro acesso por e-mail na página de login pode iniciar a criação da conta e o fluxo para configurar uma senha. Depois da conta estar disponível, o proprietário compartilha o projeto pelo e-mail cadastrado.
 
-As politicas de banco sao a barreira de seguranca; esconder botoes na interface, sozinho, nao protege os dados.
+## Dashboard
 
-### Aplicativo
+A métrica **Projetos compartilhados** inclui projetos ativos em ambos os lados:
 
-- Trocar **Transferir** por **Compartilhar** para proprietarios.
-- Adicionar uma tela/modal para informar email, ver membros atuais e remover acesso.
-- Identificar projetos compartilhados na lista, sem confundi-los com projetos proprios.
-- Ocultar acoes exclusivas do proprietario para membros.
-- Manter a criacao de cenarios e o registro de execucoes disponiveis para ambos.
-- Atualizar dashboard, projetos arquivados, consultas de cenarios e historico para trabalhar com projetos proprios e compartilhados.
-- Manter a transferencia de propriedade como uma acao separada, se ela ainda for desejada.
+- Para a pessoa membro, inclui projetos nos quais sua conta está em `project_members`.
+- Para o proprietário, inclui projetos próprios ativos que tenham pelo menos um membro.
 
-## Ordem sugerida de entrega
+O dashboard combina a consulta de participações do usuário com a RPC `list_project_members` para os projetos próprios.
 
-1. Confirmar as permissoes e o fluxo de convite deste documento.
-2. Preparar uma etapa SQL revisavel para tabela, funcoes, grants e RLS; nao executar ate revisao.
-3. Adaptar o aplicativo para mostrar projetos compartilhados e gerenciar membros.
-4. Validar os casos de permissao com duas contas: proprietario e membro.
-5. Aplicar a etapa de banco no Supabase e publicar o aplicativo em coordenacao, para evitar que a interface dependa de politicas ainda nao aplicadas.
+## Lista de pessoas
 
-## Criterios de aceite
+A RPC `list_project_people` devolve o proprietário e os membros do projeto ao qual a pessoa autenticada tem acesso. Cada item inclui identificador, nome, e-mail e indicação de proprietário. A função lê `full_name` ou `name` dos metadados do Supabase Auth; sem nome de exibição, retorna o e-mail.
 
-- O proprietario continua vendo e administrando o projeto apos compartilhar.
-- O membro ve somente o projeto compartilhado e seus dados associados.
-- O membro consegue criar um cenario e registrar uma execucao.
-- Um usuario sem acesso nao consegue ler nem alterar o projeto por chamadas diretas ao Supabase.
-- Remover um membro encerra seu acesso sem excluir projetos, cenarios ou historico.
-- A transferencia de propriedade continua distinta do compartilhamento.
+O usuário altera o nome em **Meu perfil**. O nome é gravado nos metadados do Auth e não exige alteração de esquema SQL.
 
-## Decisoes do escopo aprovado
+## Notificações de atividade
 
-- O compartilhamento inicial e feito pelo email de uma conta ja cadastrada no QA Hub.
-- O membro editor pode criar e editar cenarios e registrar execucoes.
-- Exclusao de cenarios, arquivamento, exclusao de projeto e gestao de membros ficam com o proprietario.
-- A acao visivel de transferencia foi substituida por **Compartilhar** na interface. A rotina antiga de transferencia no banco permanece sem botao no app.
-- A etapa SQL foi criada em `supabase/project_sharing_stage.sql`, mas ainda precisa ser revisada e aplicada no Supabase.
+O sino fica no cabeçalho. A lista atualiza quando aberta e por polling a cada 30 segundos. Abrir um aviso marca a linha como lida e leva à página do projeto. Também há ação para marcar os avisos carregados como lidos.
 
+Os triggers criam notificações para proprietário e membros ativos, incluindo a pessoa que executou a ação. São cobertos:
+
+- Inclusão ou remoção de membros.
+- Mudança de nome ou descrição, arquivamento e restauração do projeto.
+- Criação, edição de título/observações ou remoção de cenário.
+- Registro de execução; resultado `falhou` recebe resumo de falha.
+
+Atividades comuns não geram avisos em projetos sem membros. Eventos de entrada/saída são tratados para também notificar o proprietário quando o último membro sai.
+
+## Etapas SQL
+
+### Compartilhamento (`project_sharing_stage.sql`)
+
+Cria `project_members`, funções RPC e atualiza as políticas de `projects`, `test_cases` e `test_executions`. Depende das tabelas existentes, `projects.owner_id`, `projects.deleted_at`, `test_cases.project_id` como texto e `test_executions.executed_by`.
+
+### Consulta de participantes (`project_sharing_people_stage.sql`)
+
+Cria a função `list_project_people(uuid)`. A execução é permitida ao proprietário ou a um membro do projeto indicado. A função retorna nome e e-mail dos participantes daquele projeto.
+
+### Notificações (`project_notifications_stage.sql`)
+
+Cria a tabela `project_notifications`, políticas RLS, permissões e triggers para os eventos descritos acima. Depende de `project_members`, `projects`, `test_cases` e `test_executions`.
+
+As etapas foram aplicadas no Supabase conforme a confirmação do usuário. Scripts SQL antigos de preparação de propriedade, histórico ou transferência não devem ser executados novamente sem avaliar a estrutura atual: alguns são etapas únicas e interrompem quando encontram objetos existentes.
+
+## Arquivos da aplicação
+
+- `app/projects/page.js`: lista, compartilhamento, remoção de membros e janela de pessoas.
+- `app/dashboard/page.js`: contagem de projetos ativos e compartilhados e seus indicadores.
+- `app/project/[id]/page.js`: cenários e execução colaborativa.
+- `app/test/[id]/page.jsx`: detalhes e histórico de execução.
+- `app/NotificationBell.js`: lista, contagem, leitura e navegação das notificações.
+- `app/layout.js`: sessão, perfil, nome de exibição, sino e navegação global.
+- `app/login/page.js`: login, cadastro e primeiro acesso por link.
+
+## Cuidados de manutenção
+
+- Não conceda leitura direta irrestrita de `project_members`; as funções RPC verificam o projeto e o usuário.
+- Preserve o isolamento de RLS para projetos, cenários, execuções e notificações.
+- Se o schema de notificações mudar, alinhe os nomes de campos usados em `app/NotificationBell.js`.
+- Se os tipos de atividade forem alterados, ajuste em conjunto os triggers do SQL e a interface de notificações.
+- O compartilhamento atual é por e-mail de uma conta QA Hub; o envio do link de primeiro acesso e a concessão de acesso ao projeto são passos separados.

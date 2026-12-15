@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus } from "lucide-react";
+import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
   const [projects, setProjects] = useState([]);
@@ -26,6 +26,9 @@ export function ProjectsView({ initialView = "active" }) {
   const [removingMemberId, setRemovingMemberId] = useState(null);
   const [shareError, setShareError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [peopleByProject, setPeopleByProject] = useState({});
+  const [expandedPeopleProject, setExpandedPeopleProject] = useState(null);
+  const [loadingPeopleProject, setLoadingPeopleProject] = useState(null);
 
   const router = useRouter();
 
@@ -213,7 +216,7 @@ export function ProjectsView({ initialView = "active" }) {
   function sharingSetupMessage(error) {
     const functionMissing = error?.code === "PGRST202" || /could not find the function|schema cache/i.test(error?.message || "");
     return functionMissing
-      ? "O compartilhamento ainda não foi habilitado no Supabase. Revise e execute supabase/project_sharing_stage.sql antes de usar esta opção."
+      ? "A lista de pessoas ainda não foi habilitada no Supabase. Execute supabase/project_sharing_people_stage.sql no SQL Editor."
       : error?.message || "Não foi possível concluir esta ação.";
   }
 
@@ -232,6 +235,29 @@ export function ProjectsView({ initialView = "active" }) {
 
     setShareError("");
     setShareMembers(data || []);
+  }
+
+  async function toggleProjectPeople(projectId) {
+    if (expandedPeopleProject === projectId) {
+      setExpandedPeopleProject(null);
+      return;
+    }
+
+    setExpandedPeopleProject(projectId);
+    if (peopleByProject[projectId]) return;
+
+    setLoadingPeopleProject(projectId);
+    const { data, error } = await supabase.rpc("list_project_people", {
+      p_project_id: projectId,
+    });
+    setLoadingPeopleProject((current) => current === projectId ? null : current);
+
+    if (error) {
+      setPeopleByProject((current) => ({ ...current, [projectId]: { error: sharingSetupMessage(error) } }));
+      return;
+    }
+
+    setPeopleByProject((current) => ({ ...current, [projectId]: { people: data || [] } }));
   }
 
   function openShareDialog(project) {
@@ -272,6 +298,11 @@ export function ProjectsView({ initialView = "active" }) {
 
     setShareEmail("");
     setShareMessage("Acesso compartilhado. A pessoa já pode abrir o projeto.");
+    setPeopleByProject((current) => {
+      const next = { ...current };
+      delete next[shareProject.id];
+      return next;
+    });
     await Promise.all([loadProjectMembers(shareProject.id), fetchProjects()]);
   }
 
@@ -293,6 +324,11 @@ export function ProjectsView({ initialView = "active" }) {
     }
 
     setShareMessage("Acesso removido.");
+    setPeopleByProject((current) => {
+      const next = { ...current };
+      delete next[shareProject.id];
+      return next;
+    });
     await Promise.all([loadProjectMembers(shareProject.id), fetchProjects()]);
   }
   function openEditModal(project) {
@@ -395,6 +431,16 @@ export function ProjectsView({ initialView = "active" }) {
 
               {/* AÇÕES */}
               <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[.06] pt-3">
+                {view === "active" && <button
+                  onClick={() => toggleProjectPeople(p.id)}
+                  aria-expanded={expandedPeopleProject === p.id}
+                  title="Ver pessoas no projeto"
+                  aria-label={`Ver pessoas no projeto ${p.name}`}
+                  className="inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md border border-white/[.08] px-2 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-slate-100"
+                >
+                  <UsersRound size={14} />
+                  {peopleByProject[p.id]?.people?.length > 0 && <span>{peopleByProject[p.id].people.length}</span>}
+                </button>}
                 {view === "active" && ownsProject ? <>
                 <button
                   onClick={() => openEditModal(p)}
@@ -432,6 +478,33 @@ export function ProjectsView({ initialView = "active" }) {
           {view === "archived" ? "Nenhum projeto arquivado." : "Nenhum projeto encontrado."}
         </p>
       )}
+
+      {expandedPeopleProject && (() => {
+        const selectedProject = projects.find((project) => project.id === expandedPeopleProject);
+        const peopleData = peopleByProject[expandedPeopleProject];
+        if (!selectedProject) return null;
+
+        return <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={() => setExpandedPeopleProject(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="project-people-title" className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111a29] p-5 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="project-people-title" className="text-base font-semibold">Pessoas no projeto</h2>
+                <p className="mt-1 truncate text-xs text-slate-400">{selectedProject.name}</p>
+              </div>
+              <button type="button" onClick={() => setExpandedPeopleProject(null)} aria-label="Fechar" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/[.06] hover:text-white"><X size={16} /></button>
+            </div>
+            {loadingPeopleProject === expandedPeopleProject ? <p className="py-5 text-center text-sm text-slate-400">Carregando pessoas...</p> : peopleData?.error ? <p className="rounded-lg border border-rose-400/20 bg-rose-400/[.06] p-3 text-xs text-rose-200">{peopleData.error}</p> : (peopleData?.people || []).length ? <ul className="max-h-72 space-y-1 overflow-y-auto">
+              {peopleData.people.map((person) => <li key={person.person_user_id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[.06] bg-white/[.02] px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm text-slate-200">{person.person_name || person.person_email}</span>
+                  {person.person_name && <span className="block truncate text-[11px] text-slate-500">{person.person_email}</span>}
+                </span>
+                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${person.is_owner ? "bg-blue-300/10 text-blue-200" : "bg-white/[.05] text-slate-400"}`}>{person.is_owner ? "Proprietário" : "Membro"}</span>
+              </li>)}
+            </ul> : <p className="rounded-lg border border-dashed border-white/[.1] px-3 py-5 text-center text-xs text-slate-400">Ninguém mais tem acesso a este projeto.</p>}
+          </section>
+        </div>;
+      })()}
 
       {/* MODAL */}
       {isOpen && (
