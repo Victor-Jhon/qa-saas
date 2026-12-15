@@ -4,11 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Pencil, ArrowLeftRight, Archive, RotateCcw, Trash2, Check, X, Clock3 } from "lucide-react";
+import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
   const [projects, setProjects] = useState([]);
   const [tests, setTests] = useState([]);
+  const [currentUserId, setCurrentUserId] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState("todos"); // 🔥 NOVO
   const view = initialView;
@@ -17,21 +18,27 @@ export function ProjectsView({ initialView = "active" }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingProject, setEditingProject] = useState(null);
-  const [transferProject, setTransferProject] = useState(null);
-  const [transferEmail, setTransferEmail] = useState("");
-  const [isTransferring, setIsTransferring] = useState(false);
+  const [shareProject, setShareProject] = useState(null);
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareMembers, setShareMembers] = useState([]);
+  const [loadingMembers, setLoadingMembers] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [removingMemberId, setRemovingMemberId] = useState(null);
+  const [shareError, setShareError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
 
   const router = useRouter();
 
   const fetchProjects = useCallback(async () => {
-    const { data: projectsData, error: projectsError } = await supabase
-      .from("projects")
-      .select("*")
-      .order("created_at", { ascending: true });
-
-    const { data: testsData, error: testsError } = await supabase
-      .from("test_cases")
-      .select("*");
+    const [
+      { data: projectsData, error: projectsError },
+      { data: testsData, error: testsError },
+      { data: userData },
+    ] = await Promise.all([
+      supabase.from("projects").select("*").order("created_at", { ascending: true }),
+      supabase.from("test_cases").select("*"),
+      supabase.auth.getUser(),
+    ]);
 
     const error = projectsError || testsError;
     if (error) {
@@ -40,6 +47,7 @@ export function ProjectsView({ initialView = "active" }) {
     }
 
     setLoadError("");
+    setCurrentUserId(userData.user?.id || null);
     setProjects(projectsData || []);
     setTests(testsData || []);
   }, []);
@@ -202,35 +210,91 @@ export function ProjectsView({ initialView = "active" }) {
     await fetchProjects();
   }
 
-  async function transferProjectOwnership(event) {
-    event.preventDefault();
-    if (!transferProject || !transferEmail.trim() || isTransferring) return;
+  function sharingSetupMessage(error) {
+    const functionMissing = error?.code === "PGRST202" || /could not find the function|schema cache/i.test(error?.message || "");
+    return functionMissing
+      ? "O compartilhamento ainda não foi habilitado no Supabase. Revise e execute supabase/project_sharing_stage.sql antes de usar esta opção."
+      : error?.message || "Não foi possível concluir esta ação.";
+  }
 
-    const email = transferEmail.trim();
-    if (!confirm(`Transferir "${transferProject.name}" para ${email}? Você perderá acesso ao projeto e aos seus cenários e histórico.`)) return;
-
-    setIsTransferring(true);
-    const { error } = await supabase.rpc("transfer_project_ownership_to_email", {
-      p_project_id: transferProject.id,
-      p_new_owner_email: email,
+  async function loadProjectMembers(projectId) {
+    setLoadingMembers(true);
+    const { data, error } = await supabase.rpc("list_project_members", {
+      p_project_id: projectId,
     });
-    setIsTransferring(false);
+    setLoadingMembers(false);
 
     if (error) {
-      console.error("Falha ao transferir projeto:", error);
-      const functionMissing = error.code === "PGRST202" || /could not find the function|schema cache/i.test(error.message || "");
-      alert(functionMissing
-        ? "A transferência por email ainda não foi habilitada no Supabase. Execute o SQL do arquivo supabase/project_transfer_email_rpc_stage.sql e tente novamente."
-        : `Não foi possível transferir o projeto: ${error.message}`);
+      setShareMembers([]);
+      setShareError(sharingSetupMessage(error));
       return;
     }
 
-    setTransferProject(null);
-    setTransferEmail("");
-    await fetchProjects();
-    alert("Projeto transferido. O novo proprietário já pode acessá-lo.");
+    setShareError("");
+    setShareMembers(data || []);
   }
 
+  function openShareDialog(project) {
+    setShareProject(project);
+    setShareEmail("");
+    setShareMembers([]);
+    setShareError("");
+    setShareMessage("");
+    loadProjectMembers(project.id);
+  }
+
+  async function shareProjectWithEmail(event) {
+    event.preventDefault();
+    const email = shareEmail.trim();
+    if (!shareProject || !email || sharing) return;
+
+    const alreadyShared = shareMembers.some(
+      (member) => member.member_email?.toLowerCase() === email.toLowerCase()
+    );
+    if (alreadyShared) {
+      setShareError("Essa conta já tem acesso a este projeto.");
+      return;
+    }
+
+    setSharing(true);
+    setShareError("");
+    setShareMessage("");
+    const { error } = await supabase.rpc("share_project_with_email", {
+      p_project_id: shareProject.id,
+      p_email: email,
+    });
+    setSharing(false);
+
+    if (error) {
+      setShareError(sharingSetupMessage(error));
+      return;
+    }
+
+    setShareEmail("");
+    setShareMessage("Acesso compartilhado. A pessoa já pode abrir o projeto.");
+    await Promise.all([loadProjectMembers(shareProject.id), fetchProjects()]);
+  }
+
+  async function removeProjectMember(member) {
+    if (!shareProject || removingMemberId) return;
+    if (!confirm(`Remover o acesso de ${member.member_email} a este projeto?`)) return;
+
+    setRemovingMemberId(member.member_user_id);
+    setShareError("");
+    const { error } = await supabase.rpc("remove_project_member", {
+      p_project_id: shareProject.id,
+      p_user_id: member.member_user_id,
+    });
+    setRemovingMemberId(null);
+
+    if (error) {
+      setShareError(sharingSetupMessage(error));
+      return;
+    }
+
+    setShareMessage("Acesso removido.");
+    await Promise.all([loadProjectMembers(shareProject.id), fetchProjects()]);
+  }
   function openEditModal(project) {
     setEditingProject(project);
     setName(project.name);
@@ -295,6 +359,7 @@ export function ProjectsView({ initialView = "active" }) {
         {filteredProjects.map((p, i) => {
           const metrics = getMetrics(p.id);
           const status = getProjectStatus(metrics);
+          const ownsProject = p.owner_id === currentUserId;
 
           return (
             <motion.div
@@ -330,7 +395,7 @@ export function ProjectsView({ initialView = "active" }) {
 
               {/* AÇÕES */}
               <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[.06] pt-3">
-                {view === "active" ? <>
+                {view === "active" && ownsProject ? <>
                 <button
                   onClick={() => openEditModal(p)}
                   title="Editar projeto"
@@ -341,13 +406,10 @@ export function ProjectsView({ initialView = "active" }) {
                 </button>
 
                 <button
-                  onClick={() => {
-                    setTransferProject(p);
-                    setTransferEmail("");
-                  }}
+                  onClick={() => openShareDialog(p)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-slate-100"
                 >
-                  <ArrowLeftRight size={13} /> Transferir
+                  <UserPlus size={13} /> Compartilhar
                 </button>
 
                 <button
@@ -356,7 +418,7 @@ export function ProjectsView({ initialView = "active" }) {
                 >
                   <Archive size={13} /> Arquivar
                 </button>
-                </> : <>
+                </> : view === "active" ? <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-300/10 bg-blue-300/[.04] px-2.5 text-xs text-blue-200/80">Compartilhado com você</span> : <>
                   <button onClick={() => restoreProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-white"><RotateCcw size={13} /> Restaurar</button>
                   <button onClick={() => permanentlyDeleteProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-400/15 px-2.5 text-xs text-rose-300/80 transition hover:bg-rose-400/[.08] hover:text-rose-200"><Trash2 size={13} /> Excluir</button>
                 </>}
@@ -415,52 +477,94 @@ export function ProjectsView({ initialView = "active" }) {
         </div>
       )}
 
-      {transferProject && (
+      {shareProject && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={() => !isTransferring && setTransferProject(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => !sharing && !removingMemberId && setShareProject(null)}
         >
-          <form
-            onSubmit={transferProjectOwnership}
-              className="bg-[#111a29] border border-white/10 p-6 rounded-2xl w-full max-w-md text-white shadow-2xl"
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-project-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-white/10 bg-[#111a29] p-6 text-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold mb-2 text-slate-100">
-              Transferir projeto
-            </h2>
-            <p className="text-sm text-slate-400 mb-4">
-              O novo proprietário precisa já ter uma conta no QA Hub. Após a transferência, você perderá acesso ao projeto, cenários e histórico.
-            </p>
-            <label htmlFor="transfer-owner-email" className="block text-sm text-slate-300 mb-1">
-              Email do novo proprietário
-            </label>
-            <input
-              id="transfer-owner-email"
-              type="email"
-              required
-              value={transferEmail}
-              onChange={(event) => setTransferEmail(event.target.value)}
-              placeholder="pessoa@exemplo.com"
-              className="border border-white/10 bg-white/[.04] p-2 w-full mb-5 rounded text-white placeholder:text-slate-500"
-            />
-            <div className="flex justify-end gap-3">
+            <div className="mb-5">
+              <p className="text-xs font-medium uppercase tracking-wide text-blue-300">Acesso ao projeto</p>
+              <h2 id="share-project-title" className="mt-1 text-lg font-semibold">Compartilhar projeto</h2>
+              <p className="mt-2 text-sm text-slate-400">Adicione uma conta existente do QA Hub. Ela poderá consultar o projeto, criar e editar cenários e registrar execuções.</p>
+            </div>
+
+            <form onSubmit={shareProjectWithEmail} className="border-b border-white/[.08] pb-5">
+              <label htmlFor="share-project-email" className="mb-1.5 block text-xs text-slate-300">Email da conta</label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="share-project-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={shareEmail}
+                  onChange={(event) => setShareEmail(event.target.value)}
+                  placeholder="pessoa@exemplo.com"
+                  className="min-w-0 flex-1 rounded-md border border-white/10 bg-white/[.04] px-3 py-2 text-sm text-white outline-none placeholder:text-slate-600 focus:border-blue-300/40"
+                />
+                <button
+                  type="submit"
+                  disabled={!shareEmail.trim() || sharing}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-400 px-3 py-2 text-sm font-medium text-[#08101f] transition hover:bg-blue-300 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <UserPlus size={15} /> {sharing ? "Compartilhando..." : "Compartilhar"}
+                </button>
+              </div>
+            </form>
+
+            {shareError && <p role="alert" className="mt-4 rounded-md border border-rose-400/20 bg-rose-400/[.06] p-3 text-xs leading-5 text-rose-200">{shareError}</p>}
+            {shareMessage && <p role="status" className="mt-4 rounded-md border border-emerald-400/15 bg-emerald-400/[.05] p-3 text-xs text-emerald-200">{shareMessage}</p>}
+
+            <div className="mt-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-medium text-slate-200">Pessoas com acesso</h3>
+                <span className="text-[11px] text-slate-500">{shareMembers.length}</span>
+              </div>
+              {loadingMembers ? (
+                <p className="py-4 text-sm text-slate-500">Carregando membros...</p>
+              ) : shareMembers.length > 0 ? (
+                <ul className="divide-y divide-white/[.06] rounded-lg border border-white/[.06] px-3">
+                  {shareMembers.map((member) => (
+                    <li key={member.member_user_id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-slate-200">{member.member_email}</p>
+                        <p className="mt-0.5 text-[10px] capitalize text-slate-500">{member.member_role}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(removingMemberId)}
+                        onClick={() => removeProjectMember(member)}
+                        title={`Remover acesso de ${member.member_email}`}
+                        aria-label={`Remover acesso de ${member.member_email}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300 disabled:opacity-40"
+                      >
+                        <UserRoundMinus size={15} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-lg border border-dashed border-white/[.1] px-3 py-5 text-center text-xs text-slate-500">Este projeto ainda não foi compartilhado.</p>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end">
               <button
                 type="button"
-                disabled={isTransferring}
-                onClick={() => setTransferProject(null)}
-                className="text-slate-300 disabled:opacity-50"
+                disabled={sharing || Boolean(removingMemberId)}
+                onClick={() => setShareProject(null)}
+                className="rounded-md border border-white/10 px-3 py-2 text-xs text-slate-300 transition hover:bg-white/[.04] disabled:opacity-50"
               >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={!transferEmail.trim() || isTransferring}
-                className="bg-blue-400 hover:bg-blue-300 text-[#08101f] font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
-              >
-                {isTransferring ? "Transferindo..." : "Transferir projeto"}
+                Fechar
               </button>
             </div>
-          </form>
+          </section>
         </div>
       )}
     </motion.div>

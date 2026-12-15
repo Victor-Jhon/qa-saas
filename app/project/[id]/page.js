@@ -11,6 +11,7 @@ export default function ProjectPage() {
   const projectId = params.id;
 
   const [tests, setTests] = useState([]);
+  const [currentUserId, setCurrentUserId] = useState(null);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState(""); // ✅ corrigido
   const [isOpen, setIsOpen] = useState(false);
@@ -53,11 +54,10 @@ export default function ProjectPage() {
   }, [projectId]);
 
   const fetchProject = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("projects")
-      .select("*")
-      .eq("id", projectId)
-      .single();
+    const [{ data, error }, { data: userData }] = await Promise.all([
+      supabase.from("projects").select("*").eq("id", projectId).single(),
+      supabase.auth.getUser(),
+    ]);
 
     if (error) {
       setProjectError(`Não foi possível carregar o projeto: ${error.message}`);
@@ -65,6 +65,7 @@ export default function ProjectPage() {
     }
 
     setProjectError("");
+    setCurrentUserId(userData.user?.id || null);
     setProject(data);
   }, [projectId]);
 
@@ -291,17 +292,19 @@ export default function ProjectPage() {
                       <option value="passou">Passou</option>
                       <option value="falhou">Falhou</option>
                     </select>
-                    <button
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        deleteTest(t.id);
-                      }}
-                      title="Excluir cenário"
-                      aria-label={`Excluir cenário ${t.title}`}
-                      className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {project?.owner_id === currentUserId && (
+                      <button
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deleteTest(t.id);
+                        }}
+                        title="Excluir cenário"
+                        aria-label={`Excluir cenário ${t.title}`}
+                        className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

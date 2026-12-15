@@ -97,10 +97,11 @@ As politicas de banco sao a barreira de seguranca; esconder botoes na interface,
 - Remover um membro encerra seu acesso sem excluir projetos, cenarios ou historico.
 - A transferencia de propriedade continua distinta do compartilhamento.
 
-## Pontos para revisao
+## Decisoes do escopo aprovado
 
-1. A primeira versao deve aceitar somente emails ja cadastrados no QA Hub?
-2. O membro pode editar cenarios existentes, alem de criar e executar?
-3. O membro pode excluir os cenarios que criou, ou somente o proprietario pode excluir?
-4. A transferencia de propriedade deve continuar disponivel como acao separada?
+- O compartilhamento inicial e feito pelo email de uma conta ja cadastrada no QA Hub.
+- O membro editor pode criar e editar cenarios e registrar execucoes.
+- Exclusao de cenarios, arquivamento, exclusao de projeto e gestao de membros ficam com o proprietario.
+- A acao visivel de transferencia foi substituida por **Compartilhar** na interface. A rotina antiga de transferencia no banco permanece sem botao no app.
+- A etapa SQL foi criada em `supabase/project_sharing_stage.sql`, mas ainda precisa ser revisada e aplicada no Supabase.
 
