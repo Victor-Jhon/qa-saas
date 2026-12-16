@@ -128,15 +128,27 @@ export function ProjectsView({ initialView = "active" }) {
         .select("id")
         .maybeSingle());
     } else {
-      ({ data, error } = await supabase
-        .from("projects")
-        .insert([{ name, description }])
-        .select("id")
-        .maybeSingle());
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        alert("Não foi possível identificar sua conta. Entre novamente e tente criar o projeto.");
+        return;
+      }
+
+      ({ data, error } = await supabase.rpc("create_project", {
+        p_name: name,
+        p_description: description,
+      }));
     }
 
     if (error) {
-      alert(`Não foi possível salvar o projeto: ${error.message}`);
+      const errorDetails = [error.code, error.details, error.hint]
+        .filter(Boolean)
+        .join(" | ");
+      alert(
+        `Não foi possível salvar o projeto: ${error.message}${
+          errorDetails ? `\nDetalhes: ${errorDetails}` : ""
+        }`
+      );
       return;
     }
     if (!data) {

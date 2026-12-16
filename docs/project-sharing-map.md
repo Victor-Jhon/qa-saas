@@ -101,7 +101,11 @@ Cria a função `list_project_people(uuid)`. A execução é permitida ao propri
 
 Cria a tabela `project_notifications`, políticas RLS, permissões e triggers para os eventos descritos acima. Depende de `project_members`, `projects`, `test_cases` e `test_executions`.
 
-As etapas foram aplicadas no Supabase conforme a confirmação do usuário. Scripts SQL antigos de preparação de propriedade, histórico ou transferência não devem ser executados novamente sem avaliar a estrutura atual: alguns são etapas únicas e interrompem quando encontram objetos existentes.
+### Criação de projetos (`create_project_rpc_stage.sql`)
+
+Cria a RPC `create_project(text, text)`, executável somente por usuários autenticados. A função atribui `owner_id` usando `auth.uid()` no banco. O fluxo de criação em `app/projects/page.js` depende desta etapa.
+
+As etapas de compartilhamento, consulta de participantes, notificações e criação de projetos foram aplicadas no Supabase. A função `create_project(text, text)` foi confirmada com `Success. No rows returned`. Scripts SQL antigos de preparação de propriedade, histórico ou transferência não devem ser executados novamente sem avaliar a estrutura atual: alguns são etapas únicas e interrompem quando encontram objetos existentes.
 
 ## Arquivos da aplicação
 
