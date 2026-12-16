@@ -15,6 +15,11 @@ function authErrorMessage(error) {
   return error.message;
 }
 
+function authRedirectUrl(path) {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+  return new URL(path, baseUrl).toString();
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,7 +48,7 @@ export default function LoginPage() {
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: authRedirectUrl("/auth/callback"),
         },
       });
 
@@ -88,7 +93,7 @@ export default function LoginPage() {
       email: setupEmail.trim(),
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/set-password`,
+        emailRedirectTo: authRedirectUrl("/auth/callback?next=/set-password"),
       },
     });
     setIsSubmitting(false);
@@ -110,7 +115,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     clearFeedback();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?next=/set-password`,
+      redirectTo: authRedirectUrl("/auth/callback?next=/set-password"),
     });
     setIsSubmitting(false);
 

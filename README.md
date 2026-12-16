@@ -51,7 +51,10 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA_ANON
+   NEXT_PUBLIC_APP_URL=https://qa.seudominio.com
    ```
+
+   Em produÃ§Ã£o, configure `NEXT_PUBLIC_APP_URL` nas variÃ¡veis de ambiente da Vercel com a URL pÃºblica do app (por exemplo, `https://qa-saas-gules.vercel.app`) e aplique a variÃ¡vel a Production. No Supabase, adicione `https://qa-saas-gules.vercel.app/auth/callback` em Authentication > URL Configuration > Redirect URLs. Os links de cadastro, primeiro acesso e redefiniÃ§Ã£o de senha usam essa URL pÃºblica; localmente, sem a variÃ¡vel, usam a origem atual do navegador.
 
    O cliente Supabase é criado em `lib/supabase.js`. Não coloque chaves `service_role` no navegador e não envie `.env.local` ao Git.
 
