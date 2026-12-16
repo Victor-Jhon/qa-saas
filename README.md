@@ -52,6 +52,7 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
    NEXT_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA_ANON
    NEXT_PUBLIC_APP_URL=https://qa.seudominio.com
+   SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE_PRIVADA
    ```
 
    Em produção, configure `NEXT_PUBLIC_APP_URL` na Vercel com `https://qahub-app.vercel.app` e aplique a Production. No Supabase, defina esse endereço como Site URL, adicione `https://qahub-app.vercel.app/auth/callback` em Redirect URLs, desative **Confirm email** em **Authentication > Sign In / Providers > User Signups** e desative **Enable magic links and email OTP** no provedor **Email**. Novas contas entram com a senha escolhida sem verificar o e-mail informado; a recuperação de senha continua enviando um link.
@@ -68,6 +69,10 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
 
 A raiz apresenta `public/design-preview.html`. Uma segunda prévia de interface fica em `public/app-preview.html`. A área autenticada usa os componentes React em `app/`.
 
+A chave `SUPABASE_SECRET_KEY` e usada somente pela rota de exclusao no servidor. Nunca use o prefixo `NEXT_PUBLIC_` nela. Configure-a tambem nas variaveis de Production da Vercel; nao envie `.env.local` ao Git.
+
+Para habilitar foto de perfil e exclusao de conta, execute `supabase/profile_and_account_deletion.sql` no SQL Editor do Supabase. O script cria o bucket de fotos e as politicas de acesso, alem da funcao que remove projetos proprios, cenarios, execucoes e dados associados antes de excluir a conta Auth.
+
 ## Rotas principais
 
 | Rota | Função |
@@ -76,6 +81,7 @@ A raiz apresenta `public/design-preview.html`. Uma segunda prévia de interface 
 | `/login` | Entrar, criar conta com senha e recuperar senha. |
 | `/auth/callback` | Validar o link/código enviado pelo Supabase Auth e concluir a sessão. |
 | `/set-password` | Definir ou redefinir a senha após abrir um link válido. |
+| `/api/account/delete` | Validar a sessao e senha, remover os dados proprios e excluir a conta Auth. |
 | `/dashboard` | Resumo de projetos e cenários. |
 | `/projects` | Projetos ativos, compartilhamento e gestão de membros. |
 | `/archived` | Projetos arquivados e ações de restauração/exclusão. |
@@ -120,6 +126,8 @@ O proprietário e os membros ativos recebem as notificações. Atividades comuns
 O avatar no cabeçalho ou o botão **Meu perfil** abre a edição do nome de exibição. O nome é salvo nos metadados do Supabase Auth (`full_name` e `name`) e usado nas listas de participantes e notificações, com e-mail como alternativa.
 
 No cadastro, a pessoa informa e-mail, senha e confirmação da senha; as senhas precisam coincidir. A pessoa entra sem confirmar o e-mail, então o endereço informado não é verificado. Para contas existentes sem senha ou para recuperar o acesso, use **Esqueci a senha**; o Supabase envia o link de recuperação, tratado pelo callback antes de abrir `/set-password`, onde a senha nova também deve ser confirmada.
+
+A janela **Meu perfil** permite enviar uma foto JPG, PNG ou WebP de ate 5 MB. As fotos ficam em um bucket publico; nao envie imagens sensiveis. A opcao **Excluir conta** pede a senha atual e remove a conta, os projetos de propriedade da pessoa, cenarios, execucoes, fotos e os acessos compartilhados desses projetos.
 
 ## Estrutura do repositório
 

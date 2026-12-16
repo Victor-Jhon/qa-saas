@@ -2,6 +2,7 @@
 
 import "./globals.css";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useEffect, useState } from "react";
@@ -12,6 +13,10 @@ function getDisplayName(authUser) {
   return authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || "";
 }
 
+function getAvatarUrl(authUser) {
+  return authUser?.user_metadata?.avatar_url || "";
+}
+
 export default function RootLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -20,7 +25,12 @@ export default function RootLayout({ children }) {
   const [loading, setLoading] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileName, setProfileName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
 
@@ -37,6 +47,7 @@ export default function RootLayout({ children }) {
 
       setUser(session?.user ?? null);
       setProfileName(getDisplayName(session?.user));
+      setAvatarUrl(getAvatarUrl(session?.user));
       setLoading(false);
     }
 
@@ -46,6 +57,7 @@ export default function RootLayout({ children }) {
       (_event, session) => {
         setUser(session?.user ?? null);
         setProfileName(getDisplayName(session?.user));
+        setAvatarUrl(getAvatarUrl(session?.user));
       }
     );
 
@@ -68,7 +80,7 @@ export default function RootLayout({ children }) {
     setProfileMessage("");
     const savedName = profileName.trim() || null;
     const { data, error } = await supabase.auth.updateUser({
-      data: { full_name: savedName, name: savedName },
+      data: { ...(user.user_metadata || {}), full_name: savedName, name: savedName },
     });
     setSavingProfile(false);
     if (error) {
@@ -78,6 +90,110 @@ export default function RootLayout({ children }) {
     setUser(data.user);
     setProfileName(getDisplayName(data.user));
     setProfileMessage("Nome atualizado.");
+  }
+
+  async function uploadProfilePhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || uploadingAvatar) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setProfileError("Escolha uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError("A imagem deve ter no máximo 5 MB.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    setProfileError("");
+    setProfileMessage("");
+
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+    const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("profile-photos")
+      .upload(path, file, { contentType: file.type, cacheControl: "3600" });
+
+    if (uploadError) {
+      setUploadingAvatar(false);
+      setProfileError(uploadError.message);
+      return;
+    }
+
+    const { data: publicUrlData } = supabase.storage.from("profile-photos").getPublicUrl(path);
+    const oldPath = user.user_metadata?.avatar_path;
+    const { data, error } = await supabase.auth.updateUser({
+      data: {
+        ...(user.user_metadata || {}),
+        avatar_url: publicUrlData.publicUrl,
+        avatar_path: path,
+      },
+    });
+
+    if (error) {
+      await supabase.storage.from("profile-photos").remove([path]);
+      setUploadingAvatar(false);
+      setProfileError(error.message);
+      return;
+    }
+
+    setUser(data.user);
+    setAvatarUrl(publicUrlData.publicUrl);
+    setProfileMessage("Foto de perfil atualizada.");
+    if (oldPath && oldPath !== path) {
+      await supabase.storage.from("profile-photos").remove([oldPath]);
+    }
+    setUploadingAvatar(false);
+  }
+
+  async function deleteAccount() {
+    if (!deletePassword || deletingAccount) {
+      setProfileError("Digite sua senha para confirmar a exclusão.");
+      return;
+    }
+
+    setDeletingAccount(true);
+    setProfileError("");
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      setDeletingAccount(false);
+      setProfileError("Sua sessão expirou. Entre novamente e tente outra vez.");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível excluir sua conta.");
+
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        // The account is already deleted; still clear the page state by navigating away.
+      }
+      window.location.replace("/");
+    } catch (error) {
+      setDeletingAccount(false);
+      setProfileError(error.message || "Não foi possível excluir sua conta.");
+    }
+  }
+
+  function openProfile() {
+    setProfileMessage("");
+    setProfileError("");
+    setDeleteAccountOpen(false);
+    setDeletePassword("");
+    setProfileOpen(true);
   }
 
   function linkClass(path) {
@@ -151,7 +267,7 @@ export default function RootLayout({ children }) {
                   {getDisplayName(user) || user?.email}
                 </p>
 
-                <button type="button" onClick={() => { setProfileMessage(""); setProfileError(""); setProfileOpen(true); }} className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[.08] py-2 text-xs text-slate-300 transition hover:bg-white/[.05]">
+                <button type="button" onClick={openProfile} className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[.08] py-2 text-xs text-slate-300 transition hover:bg-white/[.05]">
                   <CircleUserRound size={14} /> Meu perfil
                 </button>
 
@@ -172,8 +288,8 @@ export default function RootLayout({ children }) {
               <div className="text-xs text-slate-500">Workspace <span className="px-1.5">/</span><span className="text-slate-300">QA Hub</span></div>
               {user && <div className="flex items-center gap-2">
                 <NotificationBell userId={user.id} />
-                <button type="button" onClick={() => { setProfileMessage(""); setProfileError(""); setProfileOpen(true); }} title="Meu perfil" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-300/20 bg-blue-400/10 text-[10px] font-semibold text-blue-200">
-                  {(getDisplayName(user) || user.email || "QA").slice(0, 2).toUpperCase()}
+                <button type="button" onClick={openProfile} title="Meu perfil" className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-blue-300/20 bg-blue-400/10 text-[10px] font-semibold text-blue-200">
+                  {avatarUrl ? <Image src={avatarUrl} alt="Foto de perfil" width={36} height={36} unoptimized className="h-full w-full object-cover" /> : (getDisplayName(user) || user.email || "QA").slice(0, 2).toUpperCase()}
                 </button>
               </div>}
             </header>}
@@ -199,6 +315,19 @@ export default function RootLayout({ children }) {
               </div>
               <button type="button" onClick={() => setProfileOpen(false)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white/[.06] hover:text-white"><X size={16} /></button>
             </div>
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-blue-300/20 bg-blue-400/10 text-sm font-semibold text-blue-200">
+                {avatarUrl ? <Image src={avatarUrl} alt="Foto de perfil" width={56} height={56} unoptimized className="h-full w-full object-cover" /> : (getDisplayName(user) || user.email || "QA").slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="mb-1 text-xs text-slate-300">Foto de perfil</p>
+                <label htmlFor="profile-photo" className={`inline-flex cursor-pointer items-center rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/[.05] ${uploadingAvatar ? "pointer-events-none opacity-50" : ""}`}>
+                  {uploadingAvatar ? "Enviando foto..." : "Escolher foto"}
+                </label>
+                <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfilePhoto} disabled={uploadingAvatar} className="sr-only" />
+                <p className="mt-1 text-[10px] text-slate-500">JPG, PNG ou WebP, ate 5 MB. A foto e publica.</p>
+              </div>
+            </div>
             <label htmlFor="profile-name" className="mb-1.5 block text-xs text-slate-300">Nome de exibição</label>
             <input id="profile-name" value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} placeholder="Como quer aparecer nos projetos" className="w-full rounded-lg border border-white/10 bg-white/[.06] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-300/40" />
             <p className="mt-1.5 text-[11px] text-slate-500">Se ficar vazio, será exibido seu e-mail.</p>
@@ -208,6 +337,24 @@ export default function RootLayout({ children }) {
               <button type="button" onClick={() => setProfileOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/[.04]">Fechar</button>
               <button type="submit" disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-300 px-3 py-2 text-xs font-medium text-[#08101f] hover:bg-blue-200 disabled:opacity-50"><Save size={13} /> {savingProfile ? "Salvando..." : "Salvar"}</button>
             </div>
+            <section className="mt-6 border-t border-rose-400/15 pt-4">
+              <h3 className="text-sm font-semibold text-rose-200">Excluir conta</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">A exclusão é permanente. Seus projetos, cenários e execuções serão apagados. As pessoas com quem compartilhou projetos e os projetos compartilhados com você perderão seu acesso.</p>
+              {!deleteAccountOpen ? (
+                <button type="button" onClick={() => { setDeletePassword(""); setProfileError(""); setDeleteAccountOpen(true); }} className="mt-3 rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10">
+                  Excluir minha conta
+                </button>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <label htmlFor="delete-account-password" className="block text-xs text-slate-300">Digite sua senha para confirmar</label>
+                  <input id="delete-account-password" type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} className="w-full rounded-lg border border-white/10 bg-white/[.06] px-3 py-2.5 text-sm text-white outline-none focus:border-rose-300/40" />
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => { setDeleteAccountOpen(false); setDeletePassword(""); setProfileError(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/[.04]">Cancelar</button>
+                    <button type="button" onClick={deleteAccount} disabled={deletingAccount || !deletePassword} className="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50">{deletingAccount ? "Excluindo..." : "Confirmar exclusão"}</button>
+                  </div>
+                </div>
+              )}
+            </section>
           </form>
         </div>}
       </body>
