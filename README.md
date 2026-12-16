@@ -18,7 +18,7 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 ## O que o aplicativo oferece
 
 - Página de apresentação e páginas de prévia visual do QA Hub.
-- Autenticação por e-mail e senha, cadastro, recuperação de senha e primeiro acesso por link enviado por e-mail.
+- Autenticação por e-mail e senha; cadastro sem confirmação de e-mail e recuperação de senha.
 - Projetos com criação, edição, arquivamento, restauração e exclusão permanente conforme as regras atuais do banco.
 - Cenários de teste com título, observações e situação atual.
 - Histórico de execuções com resultado e observações, incluindo registro de falhas.
@@ -54,7 +54,7 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
    NEXT_PUBLIC_APP_URL=https://qa.seudominio.com
    ```
 
-   Em produÃ§Ã£o, configure `NEXT_PUBLIC_APP_URL` nas variÃ¡veis de ambiente da Vercel com a URL pÃºblica do app (`https://qahub-app.vercel.app`) e aplique a variÃ¡vel a Production. No Supabase, defina o Site URL como `https://qahub-app.vercel.app` e adicione `https://qahub-app.vercel.app/auth/callback` em Authentication > URL Configuration > Redirect URLs. Os links de cadastro, primeiro acesso e redefiniÃ§Ã£o de senha usam essa URL pÃºblica; localmente, sem a variÃ¡vel, usam a origem atual do navegador.
+   Em produção, configure `NEXT_PUBLIC_APP_URL` na Vercel com `https://qahub-app.vercel.app` e aplique a Production. No Supabase, defina esse endereço como Site URL, adicione `https://qahub-app.vercel.app/auth/callback` em Redirect URLs, desative **Confirm email** em **Authentication > Sign In / Providers > User Signups** e desative **Enable magic links and email OTP** no provedor **Email**. Novas contas entram com a senha escolhida sem verificar o e-mail informado; a recuperação de senha continua enviando um link.
 
    O cliente Supabase é criado em `lib/supabase.js`. Não coloque chaves `service_role` no navegador e não envie `.env.local` ao Git.
 
@@ -73,7 +73,7 @@ A raiz apresenta `public/design-preview.html`. Uma segunda prévia de interface 
 | Rota | Função |
 | --- | --- |
 | `/` | Apresentação visual do QA Hub. Usuários autenticados são encaminhados ao dashboard. |
-| `/login` | Entrar, criar conta, solicitar primeiro acesso e recuperar senha. |
+| `/login` | Entrar, criar conta com senha e recuperar senha. |
 | `/auth/callback` | Validar o link/código enviado pelo Supabase Auth e concluir a sessão. |
 | `/set-password` | Definir ou redefinir a senha após abrir um link válido. |
 | `/dashboard` | Resumo de projetos e cenários. |
@@ -119,7 +119,7 @@ O proprietário e os membros ativos recebem as notificações. Atividades comuns
 
 O avatar no cabeçalho ou o botão **Meu perfil** abre a edição do nome de exibição. O nome é salvo nos metadados do Supabase Auth (`full_name` e `name`) e usado nas listas de participantes e notificações, com e-mail como alternativa.
 
-No login, **Primeiro acesso? Receber link para criar senha** abre um campo independente para o e-mail. O link pode iniciar uma conta ou permitir a configuração da senha de uma conta existente. A confirmação é tratada pelo callback e a senha é definida em `/set-password`.
+No cadastro, a pessoa informa e-mail e senha e entra sem confirmar o e-mail. O endereço informado não é verificado. Para contas existentes sem senha ou para recuperar o acesso, use **Esqueci a senha**; o Supabase envia o link de recuperação, tratado pelo callback antes de abrir `/set-password`.
 
 ## Estrutura do repositório
 
@@ -128,7 +128,7 @@ app/
   auth/callback/       Callback dos links de autenticação
   archived/            Projetos arquivados
   dashboard/           Dashboard e métricas
-  login/               Login, cadastro e primeiro acesso
+  login/               Login, cadastro com senha e recuperação
   project/[id]/        Cenários de um projeto
   projects/            Lista de projetos e compartilhamento
   set-password/        Configuração de senha por link
