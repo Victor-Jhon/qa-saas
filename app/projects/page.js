@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import Image from "next/image";
 import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
@@ -216,7 +217,7 @@ export function ProjectsView({ initialView = "active" }) {
   function sharingSetupMessage(error) {
     const functionMissing = error?.code === "PGRST202" || /could not find the function|schema cache/i.test(error?.message || "");
     return functionMissing
-      ? "A lista de pessoas ainda não foi habilitada no Supabase. Execute supabase/project_sharing_people_stage.sql no SQL Editor."
+      ? "A lista de pessoas ainda não foi habilitada no Supabase. Execute o SQL de supabase/project_people_avatars_stage.sql no SQL Editor."
       : error?.message || "Não foi possível concluir esta ação.";
   }
 
@@ -247,7 +248,7 @@ export function ProjectsView({ initialView = "active" }) {
     if (peopleByProject[projectId]) return;
 
     setLoadingPeopleProject(projectId);
-    const { data, error } = await supabase.rpc("list_project_people", {
+    const { data, error } = await supabase.rpc("list_project_people_with_avatars", {
       p_project_id: projectId,
     });
     setLoadingPeopleProject((current) => current === projectId ? null : current);
@@ -330,6 +331,36 @@ export function ProjectsView({ initialView = "active" }) {
       return next;
     });
     await Promise.all([loadProjectMembers(shareProject.id), fetchProjects()]);
+  }
+
+  async function removePersonFromProject(person, project) {
+    if (!project || person.is_owner || project.owner_id !== currentUserId || removingMemberId) return;
+    const personName = person.person_name || person.person_email;
+    if (!confirm(`Remover ${personName} deste projeto?`)) return;
+
+    setRemovingMemberId(person.person_user_id);
+    const { error } = await supabase.rpc("remove_project_member", {
+      p_project_id: project.id,
+      p_user_id: person.person_user_id,
+    });
+    setRemovingMemberId(null);
+
+    if (error) {
+      alert(sharingSetupMessage(error));
+      return;
+    }
+
+    setLoadingPeopleProject(project.id);
+    const { data: people, error: refreshError } = await supabase.rpc("list_project_people_with_avatars", {
+      p_project_id: project.id,
+    });
+    setLoadingPeopleProject((current) => current === project.id ? null : current);
+    setPeopleByProject((current) => ({
+      ...current,
+      [project.id]: refreshError
+        ? { error: sharingSetupMessage(refreshError) }
+        : { people: people || [] },
+    }));
   }
   function openEditModal(project) {
     setEditingProject(project);
@@ -494,12 +525,25 @@ export function ProjectsView({ initialView = "active" }) {
               <button type="button" onClick={() => setExpandedPeopleProject(null)} aria-label="Fechar" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/[.06] hover:text-white"><X size={16} /></button>
             </div>
             {loadingPeopleProject === expandedPeopleProject ? <p className="py-5 text-center text-sm text-slate-400">Carregando pessoas...</p> : peopleData?.error ? <p className="rounded-lg border border-rose-400/20 bg-rose-400/[.06] p-3 text-xs text-rose-200">{peopleData.error}</p> : (peopleData?.people || []).length ? <ul className="max-h-72 space-y-1 overflow-y-auto">
-              {peopleData.people.map((person) => <li key={person.person_user_id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[.06] bg-white/[.02] px-3 py-2.5">
-                <span className="min-w-0">
+              {peopleData.people.map((person) => <li key={person.person_user_id} className="flex items-center gap-2 rounded-lg border border-white/[.06] bg-white/[.02] px-2.5 py-2">
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-white/[.06] text-xs font-medium text-slate-300">
+                  {person.person_avatar_url ? <Image src={person.person_avatar_url} alt="" fill sizes="36px" unoptimized className="object-cover" /> : (person.person_name || person.person_email || "?").trim().slice(0, 2).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-slate-200">{person.person_name || person.person_email}</span>
                   {person.person_name && <span className="block truncate text-[11px] text-slate-500">{person.person_email}</span>}
                 </span>
                 <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${person.is_owner ? "bg-blue-300/10 text-blue-200" : "bg-white/[.05] text-slate-400"}`}>{person.is_owner ? "Proprietário" : "Membro"}</span>
+                {!person.is_owner && selectedProject.owner_id === currentUserId && <button
+                  type="button"
+                  disabled={Boolean(removingMemberId)}
+                  onClick={() => removePersonFromProject(person, selectedProject)}
+                  title={`Remover ${person.person_name || person.person_email} do projeto`}
+                  aria-label={`Remover ${person.person_name || person.person_email} do projeto`}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300 disabled:cursor-wait disabled:opacity-40"
+                >
+                  <UserRoundMinus size={14} />
+                </button>}
               </li>)}
             </ul> : <p className="rounded-lg border border-dashed border-white/[.1] px-3 py-5 text-center text-xs text-slate-400">Ninguém mais tem acesso a este projeto.</p>}
           </section>
