@@ -119,7 +119,7 @@ O proprietário e os membros ativos recebem as notificações. Atividades comuns
 
 O avatar no cabeçalho ou o botão **Meu perfil** abre a edição do nome de exibição. O nome é salvo nos metadados do Supabase Auth (`full_name` e `name`) e usado nas listas de participantes e notificações, com e-mail como alternativa.
 
-No cadastro, a pessoa informa e-mail e senha e entra sem confirmar o e-mail. O endereço informado não é verificado. Para contas existentes sem senha ou para recuperar o acesso, use **Esqueci a senha**; o Supabase envia o link de recuperação, tratado pelo callback antes de abrir `/set-password`.
+No cadastro, a pessoa informa e-mail, senha e confirmação da senha; as senhas precisam coincidir. A pessoa entra sem confirmar o e-mail, então o endereço informado não é verificado. Para contas existentes sem senha ou para recuperar o acesso, use **Esqueci a senha**; o Supabase envia o link de recuperação, tratado pelo callback antes de abrir `/set-password`, onde a senha nova também deve ser confirmada.
 
 ## Estrutura do repositório
 

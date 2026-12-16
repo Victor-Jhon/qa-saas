@@ -23,6 +23,7 @@ function authRedirectUrl(path) {
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [mode, setMode] = useState("login");
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -37,6 +38,11 @@ export default function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     if (!email.trim() || !password || isSubmitting) return;
+
+    if (mode === "signup" && password !== passwordConfirmation) {
+      setErrorMessage("As senhas não coincidem.");
+      return;
+    }
 
     setIsSubmitting(true);
     clearFeedback();
@@ -140,6 +146,23 @@ export default function LoginPage() {
               className="w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/30 focus:bg-white/[0.08]"
             />
 
+            {mode === "signup" && (
+              <>
+                <label htmlFor="signup-password-confirmation" className="sr-only">Confirmar senha</label>
+                <input
+                  id="signup-password-confirmation"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={passwordConfirmation}
+                  onChange={(event) => setPasswordConfirmation(event.target.value)}
+                  placeholder="Confirme sua senha"
+                  className="w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/30 focus:bg-white/[0.08]"
+                />
+              </>
+            )}
+
             {mode === "login" && (
               <div className="flex justify-end">
                 <button type="button" onClick={sendPasswordReset} className="text-[11px] text-blue-200 hover:text-blue-100">
@@ -162,7 +185,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting || !email.trim() || !password}
+              disabled={isSubmitting || !email.trim() || !password || (mode === "signup" && !passwordConfirmation)}
               className="w-full rounded-lg bg-white py-2.5 text-sm font-medium text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? "Aguarde..." : mode === "signup" ? "Criar conta" : "Entrar"}
@@ -172,14 +195,14 @@ export default function LoginPage() {
           {mode === "login" ? (
             <p className="mt-4 text-center text-xs text-neutral-500">
               Ainda não tem conta?{" "}
-              <button type="button" onClick={() => { clearFeedback(); setMode("signup"); }} className="text-neutral-300 hover:text-white">
+              <button type="button" onClick={() => { clearFeedback(); setPassword(""); setPasswordConfirmation(""); setMode("signup"); }} className="text-neutral-300 hover:text-white">
                 Criar conta
               </button>
             </p>
           ) : (
             <p className="mt-4 text-center text-xs text-neutral-400">
               Já tem conta?{" "}
-              <button type="button" onClick={() => { clearFeedback(); setMode("login"); }} className="text-blue-200 hover:text-blue-100">
+              <button type="button" onClick={() => { clearFeedback(); setPasswordConfirmation(""); setMode("login"); }} className="text-blue-200 hover:text-blue-100">
                 Entrar
               </button>
             </p>
