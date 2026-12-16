@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [showSignupPasswords, setShowSignupPasswords] = useState(false);
   const [mode, setMode] = useState("login");
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -133,10 +134,12 @@ export default function LoginPage() {
               className="w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/30 focus:bg-white/[0.08]"
             />
 
-            <label htmlFor="login-password" className="sr-only">Senha</label>
+            <label htmlFor="login-password" className={mode === "signup" ? "block text-xs text-neutral-300" : "sr-only"}>
+              {mode === "signup" ? "Criar senha (mínimo 8 caracteres)" : "Senha"}
+            </label>
             <input
               id="login-password"
-              type="password"
+              type={mode === "signup" && showSignupPasswords ? "text" : "password"}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               required
               minLength={8}
@@ -148,10 +151,10 @@ export default function LoginPage() {
 
             {mode === "signup" && (
               <>
-                <label htmlFor="signup-password-confirmation" className="sr-only">Confirmar senha</label>
+                <label htmlFor="signup-password-confirmation" className="block text-xs text-neutral-300">Confirmar senha</label>
                 <input
                   id="signup-password-confirmation"
-                  type="password"
+                  type={showSignupPasswords ? "text" : "password"}
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -160,6 +163,15 @@ export default function LoginPage() {
                   placeholder="Confirme sua senha"
                   className="w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/30 focus:bg-white/[0.08]"
                 />
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-neutral-400">
+                  <input
+                    type="checkbox"
+                    checked={showSignupPasswords}
+                    onChange={(event) => setShowSignupPasswords(event.target.checked)}
+                    className="accent-blue-300"
+                  />
+                  Mostrar senhas
+                </label>
               </>
             )}
 
