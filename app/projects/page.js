@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, verifyPassword } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Image from "next/image";
@@ -19,6 +19,11 @@ export function ProjectsView({ initialView = "active" }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingProject, setEditingProject] = useState(null);
+  const [deleteProjectTarget, setDeleteProjectTarget] = useState(null);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteProjectError, setDeleteProjectError] = useState("");
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [leavingProjectId, setLeavingProjectId] = useState(null);
   const [shareProject, setShareProject] = useState(null);
   const [shareEmail, setShareEmail] = useState("");
   const [shareMembers, setShareMembers] = useState([]);
@@ -207,23 +212,88 @@ export function ProjectsView({ initialView = "active" }) {
     await fetchProjects();
   }
 
-  async function permanentlyDeleteProject(id) {
-    const project = projects.find((item) => item.id === id);
-    if (!confirm(`Excluir permanentemente "${project?.name || "este projeto"}"? Esta ação não pode ser desfeita.`)) return;
+  async function leaveProject(project) {
+    if (!project || leavingProjectId) return;
+    if (!confirm(`Sair do projeto "${project.name}"? Ele deixará de aparecer na sua lista.`)) return;
 
-    const { error } = await supabase.rpc("permanently_delete_archived_project", {
-      p_project_id: id,
-    });
+    setLeavingProjectId(project.id);
+    try {
+      const { error } = await supabase.rpc("leave_project", {
+        p_project_id: project.id,
+      });
 
-    if (error) {
-      console.error("Falha ao excluir projeto permanentemente:", error);
-      const functionMissing = error.code === "PGRST202" || /could not find the function|schema cache/i.test(error.message || "");
-      alert(functionMissing
-        ? "A exclusão permanente ainda não foi habilitada no Supabase. Execute o SQL do arquivo supabase/archive_projects.sql no SQL Editor e tente novamente."
-        : `Não foi possível excluir permanentemente. Se houver cenários vinculados, eles serão preservados e a exclusão será bloqueada. Detalhe: ${error.message}`);
-      return;
+      if (error) {
+        const functionMissing = error.code === "PGRST202" || /could not find the function|schema cache/i.test(error.message || "");
+        alert(functionMissing
+          ? "A opção de sair do projeto ainda não foi habilitada no Supabase. Execute supabase/archive_projects.sql no SQL Editor."
+          : `Não foi possível sair do projeto: ${error.message}`);
+        return;
+      }
+
+      await fetchProjects();
+    } catch (error) {
+      alert(`Não foi possível sair do projeto: ${error.message || "erro de conexão"}`);
+    } finally {
+      setLeavingProjectId(null);
     }
-    await fetchProjects();
+  }
+
+  function openPermanentDeleteDialog(project) {
+    setDeleteProjectTarget(project);
+    setDeletePassword("");
+    setDeleteProjectError("");
+  }
+
+  function closePermanentDeleteDialog() {
+    if (deletingProject) return;
+    setDeleteProjectTarget(null);
+    setDeletePassword("");
+    setDeleteProjectError("");
+  }
+
+  async function confirmPermanentProjectDeletion(event) {
+    event.preventDefault();
+    if (!deleteProjectTarget || !deletePassword || deletingProject) return;
+
+    setDeletingProject(true);
+    setDeleteProjectError("");
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user?.email) {
+        setDeleteProjectError("Não foi possível confirmar sua conta. Entre novamente e tente.");
+        return;
+      }
+
+      const { user: verifiedUser, client: verifiedClient, error: passwordError } = await verifyPassword(
+        userData.user.email,
+        deletePassword
+      );
+      if (passwordError || verifiedUser?.id !== userData.user.id) {
+        setDeleteProjectError("A senha não confere. Verifique e tente novamente.");
+        return;
+      }
+
+      const { error } = await verifiedClient.rpc("permanently_delete_archived_project", {
+        p_project_id: deleteProjectTarget.id,
+      });
+
+      if (error) {
+        console.error("Falha ao excluir projeto permanentemente:", error);
+        const functionMissing = error.code === "PGRST202" || /could not find the function|schema cache/i.test(error.message || "");
+        setDeleteProjectError(functionMissing
+          ? "A exclusão atualizada ainda não foi habilitada no Supabase. Execute supabase/archive_projects.sql no SQL Editor."
+          : error.message || "Não foi possível excluir o projeto.");
+        return;
+      }
+
+      setDeleteProjectTarget(null);
+      setDeletePassword("");
+      await fetchProjects();
+    } catch (error) {
+      setDeleteProjectError(error.message || "Não foi possível confirmar a senha ou excluir o projeto.");
+    } finally {
+      setDeletingProject(false);
+    }
   }
 
   function sharingSetupMessage(error) {
@@ -507,10 +577,20 @@ export function ProjectsView({ initialView = "active" }) {
                 >
                   <Archive size={13} /> Arquivar
                 </button>
-                </> : view === "active" ? <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-300/10 bg-blue-300/[.04] px-2.5 text-xs text-blue-200/80">Compartilhado com você</span> : <>
+                </> : view === "active" ? <>
+                  <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-300/10 bg-blue-300/[.04] px-2.5 text-xs text-blue-200/80">Compartilhado com você</span>
+                  <button
+                    onClick={() => leaveProject(p)}
+                    disabled={leavingProjectId === p.id}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-white disabled:opacity-50"
+                  >
+                    <UserRoundMinus size={13} /> {leavingProjectId === p.id ? "Saindo..." : "Sair do projeto"}
+                  </button>
+                </> : ownsProject ? <>
+                  <button onClick={() => openShareDialog(p)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-white"><UsersRound size={13} /> Membros</button>
                   <button onClick={() => restoreProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-white"><RotateCcw size={13} /> Restaurar</button>
-                  <button onClick={() => permanentlyDeleteProject(p.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-400/15 px-2.5 text-xs text-rose-300/80 transition hover:bg-rose-400/[.08] hover:text-rose-200"><Trash2 size={13} /> Excluir</button>
-                </>}
+                  <button onClick={() => openPermanentDeleteDialog(p)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-400/15 px-2.5 text-xs text-rose-300/80 transition hover:bg-rose-400/[.08] hover:text-rose-200"><Trash2 size={13} /> Excluir</button>
+                </> : null}
               </div>
             </motion.div>
           );
@@ -620,11 +700,11 @@ export function ProjectsView({ initialView = "active" }) {
           >
             <div className="mb-5">
               <p className="text-xs font-medium uppercase tracking-wide text-blue-300">Acesso ao projeto</p>
-              <h2 id="share-project-title" className="mt-1 text-lg font-semibold">Compartilhar projeto</h2>
-              <p className="mt-2 text-sm text-slate-400">Adicione uma conta existente do QA Hub. Ela poderá consultar o projeto, criar e editar cenários e registrar execuções.</p>
+              <h2 id="share-project-title" className="mt-1 text-lg font-semibold">{shareProject.deleted_at ? "Gerenciar membros" : "Compartilhar projeto"}</h2>
+              <p className="mt-2 text-sm text-slate-400">{shareProject.deleted_at ? "Remova todos os membros antes de excluir permanentemente este projeto." : "Adicione uma conta existente do QA Hub. Ela poderá consultar o projeto, criar e editar cenários e registrar execuções."}</p>
             </div>
 
-            <form onSubmit={shareProjectWithEmail} className="border-b border-white/[.08] pb-5">
+            {!shareProject.deleted_at && <form onSubmit={shareProjectWithEmail} className="border-b border-white/[.08] pb-5">
               <label htmlFor="share-project-email" className="mb-1.5 block text-xs text-slate-300">Email da conta</label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -645,7 +725,7 @@ export function ProjectsView({ initialView = "active" }) {
                   <UserPlus size={15} /> {sharing ? "Compartilhando..." : "Compartilhar"}
                 </button>
               </div>
-            </form>
+            </form>}
 
             {shareError && <p role="alert" className="mt-4 rounded-md border border-rose-400/20 bg-rose-400/[.06] p-3 text-xs leading-5 text-rose-200">{shareError}</p>}
             {shareMessage && <p role="status" className="mt-4 rounded-md border border-emerald-400/15 bg-emerald-400/[.05] p-3 text-xs text-emerald-200">{shareMessage}</p>}
@@ -694,6 +774,71 @@ export function ProjectsView({ initialView = "active" }) {
               </button>
             </div>
           </section>
+        </div>
+      )}
+
+      {deleteProjectTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={closePermanentDeleteDialog}
+        >
+          <form
+            onSubmit={confirmPermanentProjectDeletion}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-rose-400/20 bg-[#111a29] p-6 text-white shadow-2xl"
+          >
+            <div className="mb-4 flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-400/10 text-rose-300">
+                <Trash2 size={18} />
+              </span>
+              <div>
+                <h2 id="delete-project-title" className="text-lg font-semibold">Excluir projeto permanentemente?</h2>
+                <p className="mt-1 text-sm text-slate-300">{deleteProjectTarget.name}</p>
+              </div>
+            </div>
+
+            <p className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/[.06] p-3 text-sm leading-5 text-rose-100">
+              Esta ação apagará permanentemente o projeto, todos os cenários e todo o histórico de execuções. Não será possível recuperar esses dados. Remova os membros do projeto antes de continuar.
+            </p>
+
+            <label htmlFor="delete-project-password" className="mb-1.5 block text-sm text-slate-300">
+              Digite sua senha de login para confirmar
+            </label>
+            <input
+              id="delete-project-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              className="w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-rose-300/40"
+              placeholder="Senha da sua conta"
+            />
+
+            {deleteProjectError && (
+              <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/[.06] p-3 text-sm text-rose-200">
+                {deleteProjectError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingProject}
+                onClick={closePermanentDeleteDialog}
+                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/[.04] disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!deletePassword || deletingProject}
+                className="inline-flex items-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 size={15} /> {deletingProject ? "Excluindo..." : "Excluir permanentemente"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </motion.div>

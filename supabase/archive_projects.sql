@@ -1,6 +1,8 @@
--- QA Hub: exclusao permanente controlada de projetos arquivados.
+-- QA Hub: exclusao permanente de projetos arquivados e dados vinculados.
 -- Revisar e executar manualmente no SQL Editor do Supabase.
--- A funcao bloqueia a exclusao enquanto houver cenarios vinculados.
+-- Exige proprietario, projeto arquivado e ausencia de membros.
+
+begin;
 
 create or replace function public.permanently_delete_archived_project(
   p_project_id uuid
@@ -13,14 +15,21 @@ as $$
 declare
   v_owner_id uuid;
   v_deleted_at timestamptz;
+  v_auth_method text;
+  v_password_auth_at bigint;
 begin
   if auth.uid() is null then
     raise exception 'Autenticacao obrigatoria.' using errcode = '42501';
   end if;
 
-  -- test_cases.project_id e TEXT sem FK; bloqueia escritas concorrentes
-  -- enquanto validamos que nao existem cenarios ligados ao projeto.
-  lock table public.test_cases in share row exclusive mode;
+  v_auth_method := auth.jwt() #>> '{amr,0,method}';
+  v_password_auth_at := nullif(auth.jwt() #>> '{amr,0,timestamp}', '')::bigint;
+  if v_auth_method is distinct from 'password'
+    or v_password_auth_at is null
+    or v_password_auth_at < extract(epoch from now() - interval '5 minutes')::bigint then
+    raise exception 'Confirme sua senha antes de excluir permanentemente o projeto.'
+      using errcode = '42501';
+  end if;
 
   select p.owner_id, p.deleted_at
     into v_owner_id, v_deleted_at
@@ -42,12 +51,25 @@ begin
 
   if exists (
     select 1
-    from public.test_cases as tc
-    where lower(btrim(tc.project_id)) = lower(p_project_id::text)
+    from public.project_members as pm
+    where pm.project_id = p_project_id
   ) then
-    raise exception 'O projeto ainda possui cenarios. Remova ou mova-os por um fluxo aprovado antes da exclusao.'
-      using errcode = '23503';
+    raise exception 'Remova todos os membros antes de excluir permanentemente o projeto.'
+      using errcode = '23514';
   end if;
+
+  -- Bloqueia novas execucoes e cenarios ate o fim da exclusao.
+  lock table public.test_executions in share row exclusive mode;
+  lock table public.test_cases in share row exclusive mode;
+
+  -- O historico e os cenarios pertencem ao projeto e sao removidos na mesma transacao.
+  delete from public.test_executions as execution
+  using public.test_cases as test_case
+  where execution.test_case_id = test_case.id
+    and lower(btrim(test_case.project_id)) = lower(p_project_id::text);
+
+  delete from public.test_cases as test_case
+  where lower(btrim(test_case.project_id)) = lower(p_project_id::text);
 
   -- Remove somente o mapeamento auxiliar para satisfazer sua FK RESTRICT.
   delete from public.project_owner_backfill as m
@@ -69,3 +91,36 @@ revoke all on function public.permanently_delete_archived_project(uuid)
   from public, anon, authenticated;
 grant execute on function public.permanently_delete_archived_project(uuid)
   to authenticated;
+
+create or replace function public.leave_project(p_project_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_actor_id uuid := auth.uid();
+begin
+  if v_actor_id is null then
+    raise exception 'Autenticacao obrigatoria.' using errcode = '42501';
+  end if;
+
+  delete from public.project_members as pm
+  using public.projects as p
+  where pm.project_id = p_project_id
+    and pm.user_id = v_actor_id
+    and p.id = pm.project_id
+    and p.deleted_at is null;
+
+  if not found then
+    raise exception 'Voce nao e membro ativo deste projeto.' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function public.leave_project(uuid)
+  from public, anon, authenticated;
+grant execute on function public.leave_project(uuid)
+  to authenticated;
+
+commit;

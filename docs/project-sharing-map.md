@@ -44,6 +44,7 @@ Cada atividade cria uma linha para cada participante do projeto. A tabela armaze
 | Ver proprietário e membros | Sim | Sim |
 | Compartilhar ou remover membro | Sim | Não |
 | Arquivar e restaurar projeto | Sim | Não |
+| Sair do projeto compartilhado | Não se aplica | Sim |
 | Excluir cenário ou projeto | Conforme as regras do banco | Não |
 
 As políticas RLS do Supabase são a barreira efetiva de segurança. A interface também oculta ações administrativas de membros, mas essa ocultação não substitui as políticas do banco.
@@ -105,11 +106,17 @@ Cria a tabela `project_notifications`, políticas RLS, permissões e triggers pa
 
 Cria a RPC `create_project(text, text)`, executável somente por usuários autenticados. A função atribui `owner_id` usando `auth.uid()` no banco. O fluxo de criação em `app/projects/page.js` depende desta etapa.
 
-As etapas de compartilhamento, consulta de participantes, notificações e criação de projetos foram aplicadas no Supabase. A função `create_project(text, text)` foi confirmada com `Success. No rows returned`. Scripts SQL antigos de preparação de propriedade, histórico ou transferência não devem ser executados novamente sem avaliar a estrutura atual: alguns são etapas únicas e interrompem quando encontram objetos existentes.
+### Exclusão permanente e saída de membro (`archive_projects.sql`)
+
+A versão atual de `permanently_delete_archived_project(uuid)` exige o proprietário, um projeto arquivado, nenhum membro vinculado e uma autenticação por senha recente. Em uma transação, remove o histórico de execuções, os cenários, os dados auxiliares de propriedade e o projeto. O app pede a senha antes de chamar a RPC e oferece ao proprietário o gerenciamento de membros também na lista de projetos arquivados.
+
+O mesmo arquivo cria `leave_project(uuid)`, que permite a um membro sair do projeto. O projeto deixa de aparecer na lista desse membro.
+
+As etapas de compartilhamento, consulta de participantes, notificações, criação de projetos e a versão atualizada de `archive_projects.sql` foram aplicadas no Supabase e confirmadas pelo usuário. A função `create_project(text, text)` foi confirmada com `Success. No rows returned`; a exclusão permanente atual também foi validada pelo usuário. Scripts SQL antigos de preparação de propriedade, histórico ou transferência não devem ser executados novamente sem avaliar a estrutura atual: alguns são etapas únicas e interrompem quando encontram objetos existentes.
 
 ## Arquivos da aplicação
 
-- `app/projects/page.js`: lista, compartilhamento, remoção de membros e janela de pessoas.
+- `app/projects/page.js`: lista, compartilhamento, saída e remoção de membros, exclusão permanente com senha e janela de pessoas.
 - `app/dashboard/page.js`: contagem de projetos ativos e compartilhados e seus indicadores.
 - `app/project/[id]/page.js`: cenários e execução colaborativa.
 - `app/test/[id]/page.jsx`: detalhes e histórico de execução.

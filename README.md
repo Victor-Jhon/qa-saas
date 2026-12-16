@@ -19,11 +19,12 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 
 - Página de apresentação e páginas de prévia visual do QA Hub.
 - Autenticação por e-mail e senha; cadastro sem confirmação de e-mail e recuperação de senha.
-- Projetos com criação, edição, arquivamento, restauração e exclusão permanente conforme as regras atuais do banco.
+- Projetos com criação, edição, arquivamento, restauração e exclusão permanente com confirmação por senha; a exclusão remove cenários e histórico e exige que os membros sejam removidos antes.
 - Cenários de teste com título, observações e situação atual.
 - Histórico de execuções com resultado e observações, incluindo registro de falhas.
 - Dashboard com projetos ativos, projetos compartilhados, quantidade de cenários e resultados.
 - Compartilhamento de projeto com uma conta identificada por e-mail, lista de pessoas com acesso e remoção de membros pelo proprietário.
+- Membros podem sair de projetos compartilhados; o projeto deixa de aparecer na lista da conta.
 - Notificações no sino do cabeçalho para atividades nos projetos compartilhados.
 - Nome de exibição editável no perfil; quando não há nome cadastrado, as telas mostram o e-mail.
 - Interface responsiva em português brasileiro, com tema escuro.
