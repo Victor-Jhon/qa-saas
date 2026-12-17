@@ -33,6 +33,7 @@ export default function RootLayout({ children }) {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [profileNotice, setProfileNotice] = useState("");
 
   // ðŸ”¥ AUTH CORRIGIDO (sem bugs de hydration)
   useEffect(() => {
@@ -90,6 +91,8 @@ export default function RootLayout({ children }) {
     setUser(data.user);
     setProfileName(getDisplayName(data.user));
     setProfileMessage("Nome atualizado.");
+    setProfileNotice("Perfil atualizado com sucesso.");
+    setProfileOpen(false);
   }
 
   async function uploadProfilePhoto(event) {
@@ -189,6 +192,7 @@ export default function RootLayout({ children }) {
   }
 
   function openProfile() {
+    setProfileNotice("");
     setProfileMessage("");
     setProfileError("");
     setDeleteAccountOpen(false);
@@ -234,6 +238,8 @@ export default function RootLayout({ children }) {
     <html lang="pt-br">
       <body className="bg-[#080d16] text-slate-200">
         <div className="flex min-h-screen">
+
+          {profileNotice && <div role="status" className="fixed right-5 top-20 z-[70] rounded-lg border border-emerald-300/20 bg-[#10231f] px-4 py-3 text-sm text-emerald-200 shadow-xl">{profileNotice}</div>}
 
           {/* SIDEBAR */}
           {user && pathname !== "/login" && (
