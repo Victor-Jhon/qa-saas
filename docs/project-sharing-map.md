@@ -106,6 +106,8 @@ Cria a tabela `project_notifications`, políticas RLS, permissões e triggers pa
 
 Cria a RPC `create_project(text, text)`, executável somente por usuários autenticados. A função atribui `owner_id` usando `auth.uid()` no banco. O fluxo de criação em `app/projects/page.js` depende desta etapa.
 
+`supabase/project_url_stage.sql` adiciona `projects.project_url` e atualiza a criação para receber o link externo separado da descrição. Execute essa etapa para habilitar a criação e edição do link no aplicativo.
+
 ### Exclusão permanente e saída de membro (`archive_projects.sql`)
 
 A versão atual de `permanently_delete_archived_project(uuid)` exige o proprietário, um projeto arquivado, nenhum membro vinculado e uma autenticação por senha recente. Em uma transação, remove o histórico de execuções, os cenários, os dados auxiliares de propriedade e o projeto. O app pede a senha antes de chamar a RPC e oferece ao proprietário o gerenciamento de membros também na lista de projetos arquivados.

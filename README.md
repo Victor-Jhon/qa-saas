@@ -74,6 +74,8 @@ A chave `SUPABASE_SECRET_KEY` e usada somente pela rota de exclusao no servidor.
 
 Para habilitar foto de perfil e exclusao de conta, execute `supabase/profile_and_account_deletion.sql` no SQL Editor do Supabase. O script cria o bucket de fotos e as politicas de acesso, alem da funcao que remove projetos proprios, cenarios, execucoes e dados associados antes de excluir a conta Auth.
 
+Para cadastrar um link externo por projeto, execute `supabase/project_url_stage.sql` no SQL Editor do Supabase. O campo **Link do projeto** fica separado da descrição; ao abrir um projeto, a descrição aparece em uma janela e os links nela e no campo próprio podem ser acessados.
+
 ## Rotas principais
 
 | Rota | Função |

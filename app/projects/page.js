@@ -5,7 +5,7 @@ import { supabase, verifyPassword } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound } from "lucide-react";
+import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound, ExternalLink } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
   const [projects, setProjects] = useState([]);
@@ -18,6 +18,7 @@ export function ProjectsView({ initialView = "active" }) {
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [projectUrl, setProjectUrl] = useState("");
   const [editingProject, setEditingProject] = useState(null);
   const [deleteProjectTarget, setDeleteProjectTarget] = useState(null);
   const [deletePassword, setDeletePassword] = useState("");
@@ -123,12 +124,24 @@ export function ProjectsView({ initialView = "active" }) {
   async function saveProject() {
     if (!name) return;
 
+    let normalizedUrl = projectUrl.trim();
+    if (normalizedUrl && !/^https?:\/\//i.test(normalizedUrl)) normalizedUrl = `https://${normalizedUrl}`;
+    if (normalizedUrl) {
+      try {
+        const parsedUrl = new URL(normalizedUrl);
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error("URL inválida");
+      } catch {
+        alert("Informe um link válido, como https://meuprojeto.com");
+        return;
+      }
+    }
+
     let error;
     let data;
     if (editingProject) {
       ({ data, error } = await supabase
         .from("projects")
-        .update({ name, description })
+        .update({ name, description, project_url: normalizedUrl || null })
         .eq("id", editingProject.id)
         .select("id")
         .maybeSingle());
@@ -142,6 +155,7 @@ export function ProjectsView({ initialView = "active" }) {
       ({ data, error } = await supabase.rpc("create_project", {
         p_name: name,
         p_description: description,
+        p_project_url: normalizedUrl || null,
       }));
     }
 
@@ -163,6 +177,7 @@ export function ProjectsView({ initialView = "active" }) {
 
     setName("");
     setDescription("");
+    setProjectUrl("");
     setEditingProject(null);
     setIsOpen(false);
     await fetchProjects();
@@ -448,6 +463,7 @@ export function ProjectsView({ initialView = "active" }) {
     setEditingProject(project);
     setName(project.name);
     setDescription(project.description || "");
+    setProjectUrl(project.project_url || "");
     setIsOpen(true);
   }
 
@@ -469,6 +485,7 @@ export function ProjectsView({ initialView = "active" }) {
             setEditingProject(null);
             setName("");
             setDescription("");
+            setProjectUrl("");
           }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
@@ -533,6 +550,10 @@ export function ProjectsView({ initialView = "active" }) {
                 <p className="mt-1 min-h-10 line-clamp-2 text-sm leading-5 text-gray-300">
                   {p.description || "Sem descrição"}
                 </p>
+
+                {p.project_url && <a href={p.project_url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex max-w-full items-center gap-1.5 truncate text-xs text-blue-300 hover:text-blue-200 hover:underline">
+                  <ExternalLink size={12} className="shrink-0" /> <span className="truncate">{p.project_url}</span>
+                </a>}
 
                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-[11px] text-slate-500">
                   <span>{metrics.total} {metrics.total === 1 ? "cenário" : "cenários"}</span>
@@ -667,6 +688,16 @@ export function ProjectsView({ initialView = "active" }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrição"
+              className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-4 rounded"
+            />
+
+            <label htmlFor="project-url" className="mb-1 block text-xs text-slate-300">Link do projeto</label>
+            <input
+              id="project-url"
+              type="url"
+              value={projectUrl}
+              onChange={(e) => setProjectUrl(e.target.value)}
+              placeholder="https://meuprojeto.com"
               className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-4 rounded"
             />
 

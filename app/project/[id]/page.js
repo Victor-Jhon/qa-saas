@@ -4,7 +4,15 @@ import { useCallback, useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History } from "lucide-react";
+import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History, ExternalLink, Info, X } from "lucide-react";
+
+function renderDescriptionLinks(text) {
+  return (text || "").split(/(https?:\/\/[^\s]+)/gi).map((part, index) => (
+    /^https?:\/\//i.test(part)
+      ? <a key={`${index}-${part}`} href={part} target="_blank" rel="noopener noreferrer" className="text-blue-300 underline decoration-blue-300/40 underline-offset-2 hover:text-blue-200">{part}</a>
+      : <span key={index}>{part}</span>
+  ));
+}
 
 export default function ProjectPage() {
   const params = useParams();
@@ -16,6 +24,7 @@ export default function ProjectPage() {
   const [notes, setNotes] = useState(""); // ✅ corrigido
   const [isOpen, setIsOpen] = useState(false);
   const [project, setProject] = useState(null);
+  const [showProjectInfo, setShowProjectInfo] = useState(false);
   const [projectError, setProjectError] = useState("");
   const [testsError, setTestsError] = useState("");
   const [historyAvailable, setHistoryAvailable] = useState(false);
@@ -182,8 +191,24 @@ export default function ProjectPage() {
           <p className="text-slate-500 text-sm">
             Gerencie seus casos de teste
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => setShowProjectInfo(true)} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"><Info size={13} /> Descrição do projeto</button>
+            {project?.project_url && <a href={project.project_url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 truncate text-xs text-blue-300 hover:text-blue-200 hover:underline"><ExternalLink size={13} className="shrink-0" /> <span className="truncate">Abrir projeto</span></a>}
+          </div>
         </div>
       </div>
+
+      {project && showProjectInfo && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onClick={() => setShowProjectInfo(false)}>
+        <section role="dialog" aria-modal="true" aria-labelledby="project-description-title" className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#111a29] p-5 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div><h2 id="project-description-title" className="text-lg font-semibold">Sobre {project.name}</h2><p className="mt-1 text-xs text-slate-400">Descrição e link do projeto</p></div>
+            <button type="button" onClick={() => setShowProjectInfo(false)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white/[.06] hover:text-white"><X size={16} /></button>
+          </div>
+          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-300">{project.description ? renderDescriptionLinks(project.description) : "Nenhuma descrição cadastrada para este projeto."}</p>
+          {project.project_url ? <a href={project.project_url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex max-w-full items-center gap-2 rounded-lg border border-blue-300/15 bg-blue-300/[.06] px-3 py-2 text-sm text-blue-200 hover:bg-blue-300/[.1]"><ExternalLink size={14} className="shrink-0" /><span className="truncate">{project.project_url}</span></a> : <p className="mt-4 text-xs text-slate-500">Nenhum link foi cadastrado.</p>}
+          <div className="mt-5 flex justify-end"><button type="button" onClick={() => setShowProjectInfo(false)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/[.04]">Continuar para o projeto</button></div>
+        </section>
+      </div>}
 
       {/* MÉTRICAS */}
       <div className="mb-9 grid grid-cols-2 gap-3 lg:grid-cols-4">
