@@ -68,6 +68,12 @@ export default function RootLayout({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!profileNotice) return;
+    const timeoutId = window.setTimeout(() => setProfileNotice(""), 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, [profileNotice]);
+
   async function handleLogout() {
     await supabase.auth.signOut();
     router.push("/login");
