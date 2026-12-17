@@ -21,6 +21,7 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 - Autenticação por e-mail e senha; cadastro sem confirmação de e-mail e recuperação de senha.
 - Projetos com criação, edição, arquivamento, restauração e exclusão permanente com confirmação por senha; a exclusão remove cenários e histórico e exige que os membros sejam removidos antes.
 - Cenários de teste com título, observações e situação atual.
+- Pastas opcionais para agrupar cenários por área, como Login, Dashboard e Interface; os totais e resultados continuam considerando todos os cenários do projeto.
 - Histórico de execuções com resultado e observações, incluindo registro de falhas.
 - Dashboard com projetos ativos, projetos compartilhados, quantidade de cenários e resultados.
 - Compartilhamento de projeto com uma conta identificada por e-mail, lista de pessoas com acesso e remoção de membros pelo proprietário.
@@ -75,6 +76,8 @@ A chave `SUPABASE_SECRET_KEY` e usada somente pela rota de exclusao no servidor.
 Para habilitar foto de perfil e exclusao de conta, execute `supabase/profile_and_account_deletion.sql` no SQL Editor do Supabase. O script cria o bucket de fotos e as politicas de acesso, alem da funcao que remove projetos proprios, cenarios, execucoes e dados associados antes de excluir a conta Auth.
 
 Para cadastrar um link externo por projeto, execute `supabase/project_url_stage.sql` no SQL Editor do Supabase. O campo **Link do projeto** fica separado da descrição; ao abrir um projeto, a descrição aparece em uma janela e os links nela e no campo próprio podem ser acessados.
+
+Para organizar cenários em pastas, execute `supabase/test_folders_stage.sql` no SQL Editor do Supabase. A pasta é opcional e pode ser informada ao criar um cenário ou alterada na página dele; cenários sem pasta ficam em **Sem pasta**.
 
 ## Rotas principais
 

@@ -4,7 +4,7 @@ import { useCallback, useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History, ExternalLink, Info, X } from "lucide-react";
+import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History, ExternalLink, Info, X, Folder, ChevronDown } from "lucide-react";
 
 function renderDescriptionLinks(text) {
   return (text || "").split(/(https?:\/\/[^\s]+)/gi).map((part, index) => (
@@ -21,6 +21,9 @@ export default function ProjectPage() {
   const [tests, setTests] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [title, setTitle] = useState("");
+  const [folderName, setFolderName] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [collapsedFolders, setCollapsedFolders] = useState({});
   const [notes, setNotes] = useState(""); // ✅ corrigido
   const [isOpen, setIsOpen] = useState(false);
   const [project, setProject] = useState(null);
@@ -93,6 +96,7 @@ export default function ProjectPage() {
       {
         title,
         notes,
+        folder_name: folderName.trim() || null,
         project_id: projectId,
         status: "pendente",
       },
@@ -105,6 +109,8 @@ export default function ProjectPage() {
 
     setTitle("");
     setNotes("");
+    setFolderName("");
+    setCreatingFolder(false);
     setIsOpen(false);
     await fetchTests();
   }
@@ -174,6 +180,14 @@ export default function ProjectPage() {
   const passed = tests.filter((t) => t.status?.toLowerCase() === "passou").length;
   const failed = tests.filter((t) => t.status?.toLowerCase() === "falhou").length;
   const pending = tests.filter((t) => t.status?.toLowerCase() === "pendente").length;
+  const folderNames = [...new Set(tests.map((test) => test.folder_name?.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+  const folderGroups = Object.entries(tests.reduce((groups, test) => {
+    const name = test.folder_name?.trim() || "Sem pasta";
+    groups[name] = [...(groups[name] || []), test];
+    return groups;
+  }, {})).map(([name, items]) => ({ name, items }))
+    .sort((a, b) => a.name === "Sem pasta" ? 1 : b.name === "Sem pasta" ? -1 : a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
 
   return (
     <div>
@@ -257,15 +271,22 @@ export default function ProjectPage() {
       )}
 
       {/* LISTA */}
-      <ul className="space-y-3">
+      <div className="space-y-4">
         {tests.length === 0 && !testsError && (
-          <li className="rounded-2xl border border-dashed border-white/[.12] bg-[#0f1724]/60 p-8 text-center">
+          <div className="rounded-2xl border border-dashed border-white/[.12] bg-[#0f1724]/60 p-8 text-center">
             <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-400/10 text-blue-200"><ListChecks size={20} /></span>
             <p className="font-medium text-slate-200">Nenhum cenário por aqui ainda</p>
             <p className="mt-1 text-sm text-slate-500">Crie o primeiro cenário para começar a acompanhar os testes deste projeto.</p>
-          </li>
+          </div>
         )}
-        {tests.map((t) => {
+        {folderGroups.map(({ name: groupName, items }) => (
+          <section key={groupName} className="overflow-hidden rounded-2xl border border-white/[.08] bg-[#0f1724]/35">
+            <button type="button" aria-expanded={!collapsedFolders[groupName]} onClick={() => setCollapsedFolders((current) => ({ ...current, [groupName]: !current[groupName] }))} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white/[.03]">
+              <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-200"><Folder size={15} className="shrink-0 text-blue-300" /><span className="truncate">{groupName}</span><span className="rounded-full bg-white/[.06] px-2 py-0.5 text-[10px] font-normal text-slate-400">{items.length}</span></span>
+              <ChevronDown size={16} className={`shrink-0 text-slate-500 transition-transform ${collapsedFolders[groupName] ? "-rotate-90" : ""}`} />
+            </button>
+            {!collapsedFolders[groupName] && <ul className="space-y-3 border-t border-white/[.06] p-3">
+        {items.map((t) => {
           const status = t.status?.toLowerCase() || "pendente";
           const StatusIcon = status === "passou" ? CircleCheck : status === "falhou" ? CircleX : Clock3;
           const statusStyle = status === "passou"
@@ -336,7 +357,10 @@ export default function ProjectPage() {
             </li>
           );
         })}
-      </ul>
+            </ul>}
+          </section>
+        ))}
+      </div>
 
       {/* MODAL */}
       {isOpen && (
@@ -358,6 +382,35 @@ export default function ProjectPage() {
               placeholder="Nome do teste"
               className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-3 rounded"
             />
+
+            <label htmlFor="test-folder-name" className="mb-1 block text-xs text-slate-300">Pasta (opcional)</label>
+            <select
+              id="test-folder-name"
+              value={creatingFolder ? "__new_folder__" : folderName}
+              onChange={(event) => {
+                if (event.target.value === "__new_folder__") {
+                  setFolderName("");
+                  setCreatingFolder(true);
+                  return;
+                }
+                setCreatingFolder(false);
+                setFolderName(event.target.value);
+              }}
+              style={{ colorScheme: "dark" }}
+              className="mb-3 w-full rounded border border-white/10 bg-[#111a29] p-2 text-sm text-white outline-none focus:border-blue-300/40"
+            >
+              <option value="">Sem pasta</option>
+              {folderNames.map((name) => <option key={name} value={name}>{name}</option>)}
+              <option value="__new_folder__">+ Criar nova pasta</option>
+            </select>
+            {creatingFolder && <input
+              autoFocus
+              value={folderName}
+              onChange={(event) => setFolderName(event.target.value)}
+              placeholder="Nome da nova pasta"
+              maxLength={80}
+              className="mb-3 w-full rounded border border-white/10 bg-white/[.04] p-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-300/40"
+            />}
 
             <textarea
               value={notes}

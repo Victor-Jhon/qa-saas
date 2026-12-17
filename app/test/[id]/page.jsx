@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Check, X, Hourglass } from "lucide-react";
+import { Check, X, Hourglass, Folder } from "lucide-react";
 
 export default function TestPage() {
   const params = useParams();
@@ -12,6 +12,8 @@ export default function TestPage() {
   const [test, setTest] = useState(null);
   const [testError, setTestError] = useState("");
   const [notes, setNotes] = useState("");
+  const [folderName, setFolderName] = useState("");
+  const [folderMessage, setFolderMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState("");
@@ -39,6 +41,7 @@ export default function TestPage() {
     setTest(data);
     setNotes(data?.notes || "");
     setTitle(data?.title || "");
+    setFolderName(data?.folder_name || "");
   }, [id]);
 
   const fetchExecutions = useCallback(async () => {
@@ -138,6 +141,27 @@ export default function TestPage() {
     await fetchTest();
   }
 
+  async function saveFolder() {
+    const { data, error } = await supabase
+      .from("test_cases")
+      .update({ folder_name: folderName.trim() || null })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      setFolderMessage(`NÃ£o foi possÃ­vel salvar a pasta: ${error.message}`);
+      return;
+    }
+    if (!data) {
+      setFolderMessage("A pasta nÃ£o foi salva. Sua conta pode nÃ£o ter acesso a este cenÃ¡rio.");
+      return;
+    }
+
+    setFolderMessage("Pasta atualizada.");
+    await fetchTest();
+  }
+
   async function saveExecution() {
     if (!executionResult || savingExecution || !test) return;
 
@@ -202,6 +226,15 @@ export default function TestPage() {
           {test.status?.toLowerCase() === "pendente" && <><Hourglass className="text-yellow-600 w-5 h-5" /><span>Pendente</span></>}
         </div>
       </div>
+
+      <section className="mb-6 flex max-w-3xl flex-wrap items-end gap-3 rounded-2xl border border-white/[.08] bg-[#0f1724] p-4">
+        <div className="min-w-[220px] flex-1">
+          <label htmlFor="test-folder" className="mb-1.5 flex items-center gap-1.5 text-sm text-slate-300"><Folder size={14} className="text-blue-300" /> Pasta do cenÃ¡rio</label>
+          <input id="test-folder" value={folderName} maxLength={80} onChange={(event) => { setFolderName(event.target.value); setFolderMessage(""); }} placeholder="Ex.: Login, Dashboard, Interface" className="w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-300/40" />
+        </div>
+        <button type="button" onClick={saveFolder} className="rounded-lg bg-blue-400 px-4 py-2 text-sm font-semibold text-[#08101f] transition hover:bg-blue-300">Salvar pasta</button>
+        {folderMessage && <p role="status" className="w-full text-xs text-emerald-300">{folderMessage}</p>}
+      </section>
 
       <section className="bg-[#0f1724] p-6 rounded-2xl shadow-sm border border-white/[.08] max-w-3xl mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
