@@ -319,7 +319,7 @@ export default function RootLayout({ children }) {
           </div>
         </div>
         {user && profileOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={() => setProfileOpen(false)}>
-          <form onSubmit={saveProfile} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111a29] p-5 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <form onSubmit={saveProfile} className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-white/10 bg-[#111a29] p-5 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold">Meu perfil</h2>
@@ -367,6 +367,11 @@ export default function RootLayout({ children }) {
                 </div>
               )}
             </section>
+            <div className="mt-5 border-t border-white/[.08] pt-4">
+              <button type="button" onClick={handleLogout} className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-slate-300 transition hover:bg-white/[.05]">
+                <LogOut size={15} /> Sair da conta
+              </button>
+            </div>
           </form>
         </div>}
       </body>
