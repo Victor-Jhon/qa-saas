@@ -4,6 +4,11 @@
 
 Este pacote reúne as alterações de produto, documentação e SEO preparadas no commit `feat: prepare SEO and site monitoring`, além da correção do texto na página do cenário de teste.
 
+### Ajuste de verificação do Search Console
+
+- Adicionada ao metadado HTML inicial a tag de verificação fornecida para `https://qahub-app.vercel.app/`.
+- Atualizados os passos e o checkpoint para refletir que falta publicar e clicar em **Verificar** no Search Console.
+
 ### Projetos e cenários
 
 - As ações **Editar projeto** e **Enviar históricos** ficam no cabeçalho interno do projeto para reduzir a quantidade de botões nos cartões.

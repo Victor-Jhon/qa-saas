@@ -32,7 +32,7 @@ export const metadata = {
     googleBot: { index: true, follow: true },
   },
   verification: {
-    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    google: process.env.GOOGLE_SITE_VERIFICATION || "l2Sj8XdMDjgiI2xdjWIrI790IzBb5BGIeApxvWmWI4U",
     ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
   },
 };

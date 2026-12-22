@@ -8,7 +8,7 @@ Este guia acompanha a configuração para o domínio público `https://qahub-app
 | --- | --- |
 | Metadados SEO, título, descrição, canonical e Open Graph | Implementados no código; aguardam publicação. |
 | `robots.txt` e `sitemap.xml` | Implementados; aguardam publicação e conferência no domínio. |
-| Google Search Console | Aguardando verificação de propriedade. |
+| Google Search Console | Meta tag de verificação adicionada; aguardando publicação e clique em **Verificar**. |
 | PageSpeed Insights | Aguardando execução dos relatórios mobile e desktop. |
 | Bing Webmaster Tools | Aguardando cadastro ou importação do Search Console. |
 | Google Analytics 4 e Google Tag Manager | Integração preparada; falta criar o container e informar o ID `GTM-...`. |
@@ -28,8 +28,8 @@ O sitemap inclui a página pública inicial. As telas de dashboard, projetos, ce
 
 1. Entre no [Google Search Console](https://search.google.com/search-console) e adicione a propriedade `https://qahub-app.vercel.app/` como **prefixo do URL**. A verificação de domínio por DNS exige controle do domínio; para o endereço hospedado no subdomínio Vercel, use uma propriedade por prefixo e um método de verificação oferecido pelo Google.
 2. Escolha a verificação por **tag HTML** e copie somente o valor do atributo `content` da meta tag.
-3. Configure esse valor na Vercel como `GOOGLE_SITE_VERIFICATION` e publique uma nova versão.
-4. Volte ao Search Console e clique em **Verificar**.
+3. O valor de verificação atual já está no metadado do site. Um novo valor pode ser definido pela variável `GOOGLE_SITE_VERIFICATION`.
+4. Publique a versão atual, volte ao Search Console e clique em **Verificar**.
 5. Em **Sitemaps**, envie `sitemap.xml`.
 6. Use **Inspeção de URL** para testar a página inicial e solicitar indexação.
 
