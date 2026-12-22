@@ -4,7 +4,7 @@ import { useCallback, useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History, ExternalLink, Info, X, Folder, ChevronDown } from "lucide-react";
+import { ListChecks, CircleCheck, CircleX, Clock3, Trash2, Plus, History, ExternalLink, Info, X, Folder, ChevronDown, Pencil, UploadCloud } from "lucide-react";
 
 function renderDescriptionLinks(text) {
   return (text || "").split(/(https?:\/\/[^\s]+)/gi).map((part, index) => (
@@ -33,6 +33,7 @@ export default function ProjectPage() {
   const [historyAvailable, setHistoryAvailable] = useState(false);
   const [checkingHistory, setCheckingHistory] = useState(true);
   const [historyNotice, setHistoryNotice] = useState("");
+  const [publishingHistory, setPublishingHistory] = useState(false);
   const router = useRouter();
 
   const checkHistoryAvailability = useCallback(async () => {
@@ -176,6 +177,31 @@ export default function ProjectPage() {
     await fetchTests();
   }
 
+  async function publishProjectHistory() {
+    let { data } = await supabase.auth.getSession();
+    let token = data.session?.access_token;
+    if (!token) {
+      const refreshed = await supabase.auth.refreshSession();
+      token = refreshed.data.session?.access_token;
+    }
+    if (!token) return alert("Sua sessão do QA Hub expirou. Entre novamente e tente publicar.");
+    setPublishingHistory(true);
+    try {
+      const response = await fetch("/api/github/project-reports", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId }),
+      });
+      const result = await response.json();
+      if (!response.ok) return alert(result.error || "Não foi possível publicar o histórico.");
+      alert(`Históricos publicados no GitHub em ${new Date(result.sentAt).toLocaleString("pt-BR")}. ${result.paths.length} pasta(s) enviada(s).`);
+    } catch {
+      alert("Não foi possível publicar o histórico no GitHub.");
+    } finally {
+      setPublishingHistory(false);
+    }
+  }
+
   // ✅ métricas corrigidas
   const passed = tests.filter((t) => t.status?.toLowerCase() === "passou").length;
   const failed = tests.filter((t) => t.status?.toLowerCase() === "falhou").length;
@@ -193,12 +219,12 @@ export default function ProjectPage() {
     <div>
 
       {/* HEADER */}
-      <div className="mb-7 border-b border-white/[.08] pb-5 flex items-center gap-3">
+      <div className="mb-7 border-b border-white/[.08] pb-5 flex flex-wrap items-center gap-3">
         <div className="bg-blue-400/10 text-blue-200 border border-blue-300/10 w-10 h-10 flex items-center justify-center rounded-xl">
           📁
         </div>
 
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight text-white">
             {project?.name || "Carregando..."}
           </h1>
@@ -209,6 +235,19 @@ export default function ProjectPage() {
             <button type="button" onClick={() => setShowProjectInfo(true)} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"><Info size={13} /> Descrição do projeto</button>
             {project?.project_url && <a href={project.project_url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 truncate text-xs text-blue-300 hover:text-blue-200 hover:underline"><ExternalLink size={13} className="shrink-0" /> <span className="truncate">Abrir projeto</span></a>}
           </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {project?.github_owner && project?.github_repository && <button
+            type="button"
+            onClick={publishProjectHistory}
+            disabled={publishingHistory}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-blue-300/15 bg-blue-300/[.05] px-3 text-xs font-medium text-blue-200 transition hover:bg-blue-300/10 disabled:cursor-wait disabled:opacity-50"
+          ><UploadCloud size={14} /> {publishingHistory ? "Enviando..." : "Enviar históricos"}</button>}
+          {project?.owner_id === currentUserId && <button
+            type="button"
+            onClick={() => router.push(`/projects?edit=${encodeURIComponent(project.id)}`)}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[.1] px-3 text-xs font-medium text-slate-300 transition hover:bg-white/[.05] hover:text-white"
+          ><Pencil size={14} /> Editar projeto</button>}
         </div>
       </div>
 

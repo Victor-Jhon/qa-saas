@@ -150,11 +150,11 @@ export default function TestPage() {
       .maybeSingle();
 
     if (error) {
-      setFolderMessage(`NÃ£o foi possÃ­vel salvar a pasta: ${error.message}`);
+      setFolderMessage(`Não foi possível salvar a pasta: ${error.message}`);
       return;
     }
     if (!data) {
-      setFolderMessage("A pasta nÃ£o foi salva. Sua conta pode nÃ£o ter acesso a este cenÃ¡rio.");
+      setFolderMessage("A pasta não foi salva. Sua conta pode não ter acesso a este cenário.");
       return;
     }
 
@@ -166,12 +166,12 @@ export default function TestPage() {
     if (!executionResult || savingExecution || !test) return;
 
     setSavingExecution(true);
-    const { error } = await supabase.from("test_executions").insert({
+    const { data: execution, error } = await supabase.from("test_executions").insert({
       test_case_id: id,
       test_case_title: test.title,
       result: executionResult,
       observations: executionObservations.trim() || null,
-    });
+    }).select("id").single();
 
     if (error) {
       setHistoryMessage(`Não foi possível salvar a execução: ${error.message}`);
@@ -183,7 +183,22 @@ export default function TestPage() {
     setExecutionObservations("");
     setHistoryMessage("");
     setSavingExecution(false);
+    let reportErrorMessage = "";
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (accessToken && execution?.id) {
+      const reportResponse = await fetch("/api/github/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ executionId: execution.id }),
+      });
+      if (!reportResponse.ok) {
+        const reportResult = await reportResponse.json().catch(() => ({}));
+        reportErrorMessage = reportResult.error || "A execução foi salva, mas o relatório não foi publicado no GitHub.";
+      }
+    }
     await Promise.all([fetchTest(), fetchExecutions()]);
+    if (reportErrorMessage) setHistoryMessage(reportErrorMessage);
   }
 
   if (testError && !test) return <p className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-5 text-rose-200">{testError}</p>;
@@ -229,7 +244,7 @@ export default function TestPage() {
 
       <section className="mb-6 flex max-w-3xl flex-wrap items-end gap-3 rounded-2xl border border-white/[.08] bg-[#0f1724] p-4">
         <div className="min-w-[220px] flex-1">
-          <label htmlFor="test-folder" className="mb-1.5 flex items-center gap-1.5 text-sm text-slate-300"><Folder size={14} className="text-blue-300" /> Pasta do cenÃ¡rio</label>
+          <label htmlFor="test-folder" className="mb-1.5 flex items-center gap-1.5 text-sm text-slate-300"><Folder size={14} className="text-blue-300" /> Pasta do cenário</label>
           <input id="test-folder" value={folderName} maxLength={80} onChange={(event) => { setFolderName(event.target.value); setFolderMessage(""); }} placeholder="Ex.: Login, Dashboard, Interface" className="w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-300/40" />
         </div>
         <button type="button" onClick={saveFolder} className="rounded-lg bg-blue-400 px-4 py-2 text-sm font-semibold text-[#08101f] transition hover:bg-blue-300">Salvar pasta</button>

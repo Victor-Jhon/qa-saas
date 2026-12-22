@@ -5,7 +5,7 @@ import { supabase, verifyPassword } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Pencil, Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound, ExternalLink } from "lucide-react";
+import { Archive, RotateCcw, Trash2, Check, X, Clock3, UserPlus, UserRoundMinus, UsersRound, ExternalLink } from "lucide-react";
 
 export function ProjectsView({ initialView = "active" }) {
   const [projects, setProjects] = useState([]);
@@ -19,6 +19,11 @@ export function ProjectsView({ initialView = "active" }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [projectUrl, setProjectUrl] = useState("");
+  const [githubOwner, setGithubOwner] = useState("");
+  const [githubRepository, setGithubRepository] = useState("");
+  const [githubBranch, setGithubBranch] = useState("main");
+  const [githubReportsPath, setGithubReportsPath] = useState("qa-hub/reports");
+  const [githubLogin, setGithubLogin] = useState("");
   const [editingProject, setEditingProject] = useState(null);
   const [deleteProjectTarget, setDeleteProjectTarget] = useState(null);
   const [deletePassword, setDeletePassword] = useState("");
@@ -65,6 +70,48 @@ export function ProjectsView({ initialView = "active" }) {
   useEffect(() => {
     Promise.resolve().then(fetchProjects);
   }, [fetchProjects]);
+
+  useEffect(() => {
+    const editId = new URLSearchParams(window.location.search).get("edit");
+    const project = editId && projects.find((item) => item.id === editId);
+    if (!project) return;
+    openEditModal(project);
+    router.replace("/projects", { scroll: false });
+  }, [projects, router]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadGithubConnection() {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const response = await fetch("/api/github/status", { headers: { Authorization: `Bearer ${token}` } });
+      if (response.ok) {
+        const result = await response.json();
+        if (active) setGithubLogin(result.githubLogin || "");
+      }
+    }
+    loadGithubConnection();
+    return () => { active = false; };
+  }, []);
+
+  async function connectGithub() {
+    let { data, error: sessionError } = await supabase.auth.getSession();
+    let token = data.session?.access_token;
+    if (!token) {
+      const refreshed = await supabase.auth.refreshSession();
+      token = refreshed.data.session?.access_token;
+      sessionError = refreshed.error || sessionError;
+    }
+    if (!token) {
+      console.warn("Não foi possível recuperar a sessão do QA Hub para conectar ao GitHub:", sessionError?.message);
+      return alert("Sua sessão do QA Hub expirou. Saia da conta, entre novamente e tente conectar ao GitHub.");
+    }
+    const response = await fetch("/api/github/connect", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    const result = await response.json();
+    if (!response.ok) return alert(result.error || "Não foi possível conectar ao GitHub.");
+    window.location.assign(result.url);
+  }
 
   // 🔥 MÉTRICAS
   function getMetrics(projectId) {
@@ -141,7 +188,13 @@ export function ProjectsView({ initialView = "active" }) {
     if (editingProject) {
       ({ data, error } = await supabase
         .from("projects")
-        .update({ name, description, project_url: normalizedUrl || null })
+        .update({
+          name, description, project_url: normalizedUrl || null,
+          github_owner: githubOwner.trim() || null,
+          github_repository: githubRepository.trim() || null,
+          github_branch: githubBranch.trim() || "main",
+          github_reports_path: githubReportsPath.trim().replace(/^\/+|\/+$/g, "") || "qa-hub/reports",
+        })
         .eq("id", editingProject.id)
         .select("id")
         .maybeSingle());
@@ -175,9 +228,24 @@ export function ProjectsView({ initialView = "active" }) {
       return;
     }
 
+    if (!editingProject && (githubOwner.trim() || githubRepository.trim())) {
+      const projectId = typeof data === "string" ? data : data.id;
+      const { error: githubError } = await supabase.from("projects").update({
+        github_owner: githubOwner.trim() || null,
+        github_repository: githubRepository.trim() || null,
+        github_branch: githubBranch.trim() || "main",
+        github_reports_path: githubReportsPath.trim().replace(/^\/+|\/+$/g, "") || "qa-hub/reports",
+      }).eq("id", projectId);
+      if (githubError) alert(`Projeto criado, mas não foi possível salvar a configuração GitHub: ${githubError.message}`);
+    }
+
     setName("");
     setDescription("");
     setProjectUrl("");
+    setGithubOwner("");
+    setGithubRepository("");
+    setGithubBranch("main");
+    setGithubReportsPath("qa-hub/reports");
     setEditingProject(null);
     setIsOpen(false);
     await fetchProjects();
@@ -464,6 +532,10 @@ export function ProjectsView({ initialView = "active" }) {
     setName(project.name);
     setDescription(project.description || "");
     setProjectUrl(project.project_url || "");
+    setGithubOwner(project.github_owner || "");
+    setGithubRepository(project.github_repository || "");
+    setGithubBranch(project.github_branch || "main");
+    setGithubReportsPath(project.github_reports_path || "qa-hub/reports");
     setIsOpen(true);
   }
 
@@ -486,6 +558,10 @@ export function ProjectsView({ initialView = "active" }) {
             setName("");
             setDescription("");
             setProjectUrl("");
+            setGithubOwner("");
+            setGithubRepository("");
+            setGithubBranch("main");
+            setGithubReportsPath("qa-hub/reports");
           }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
@@ -576,15 +652,6 @@ export function ProjectsView({ initialView = "active" }) {
                   {peopleByProject[p.id]?.people?.length > 0 && <span>{peopleByProject[p.id].people.length}</span>}
                 </button>}
                 {view === "active" && ownsProject ? <>
-                <button
-                  onClick={() => openEditModal(p)}
-                  title="Editar projeto"
-                  aria-label={`Editar projeto ${p.name}`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[.08] text-slate-400 transition hover:bg-white/[.05] hover:text-white"
-                >
-                  <Pencil size={14} />
-                </button>
-
                 <button
                   onClick={() => openShareDialog(p)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[.08] px-2.5 text-xs text-slate-400 transition hover:bg-white/[.05] hover:text-slate-100"
@@ -690,6 +757,30 @@ export function ProjectsView({ initialView = "active" }) {
               placeholder="Descrição"
               className="border border-white/10 bg-white/[.04] text-white placeholder:text-slate-500 p-2 w-full mb-4 rounded"
             />
+
+            <details className="mb-3 rounded-xl border border-white/10 bg-black/10">
+              <summary className="cursor-pointer list-none px-3 py-2.5 text-xs font-medium text-slate-300 marker:hidden">
+                <span className="flex items-center justify-between gap-2">
+                  <span>Integração GitHub</span>
+                  <span className="text-[10px] font-normal text-slate-500">{githubOwner && githubRepository ? `${githubOwner}/${githubRepository}` : "Configurar"}</span>
+                </span>
+              </summary>
+              <div className="border-t border-white/[.06] p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-400">Repositório de relatórios</span>
+                  <button type="button" onClick={connectGithub} className="text-xs text-blue-300 hover:text-blue-200">
+                    {githubLogin ? `@${githubLogin}` : "Conectar conta"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={githubOwner} onChange={(event) => setGithubOwner(event.target.value)} placeholder="Organização / owner" className="min-w-0 rounded border border-white/10 bg-white/[.04] p-2 text-xs text-white placeholder:text-slate-500" />
+                  <input value={githubRepository} onChange={(event) => setGithubRepository(event.target.value)} placeholder="Repositório" className="min-w-0 rounded border border-white/10 bg-white/[.04] p-2 text-xs text-white placeholder:text-slate-500" />
+                  <input value={githubBranch} onChange={(event) => setGithubBranch(event.target.value)} placeholder="Branch (main)" className="min-w-0 rounded border border-white/10 bg-white/[.04] p-2 text-xs text-white placeholder:text-slate-500" />
+                  <input value={githubReportsPath} onChange={(event) => setGithubReportsPath(event.target.value)} placeholder="Pasta de relatórios" className="min-w-0 rounded border border-white/10 bg-white/[.04] p-2 text-xs text-white placeholder:text-slate-500" />
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Os históricos são enviados para {githubReportsPath || "qa-hub/reports"}, organizados por projeto e pasta de testes.</p>
+              </div>
+            </details>
 
             <label htmlFor="project-url" className="mb-1 block text-xs text-slate-300">Link do projeto</label>
             <input

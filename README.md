@@ -10,6 +10,8 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 - [Rotas principais](#rotas-principais)
 - [Como funciona o compartilhamento](#como-funciona-o-compartilhamento)
 - [Notificações](#notificações)
+- [Integração com GitHub](#integração-com-github)
+- [SEO e monitoramento](#seo-e-monitoramento)
 - [Perfil e autenticação](#perfil-e-autenticação)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Supabase e etapas SQL](#supabase-e-etapas-sql)
@@ -23,6 +25,7 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 - Cenários de teste com título, observações e situação atual.
 - Pastas opcionais para agrupar cenários por área, como Login, Dashboard e Interface; os totais e resultados continuam considerando todos os cenários do projeto.
 - Histórico de execuções com resultado e observações, incluindo registro de falhas.
+- Integração opcional com GitHub: publicação automática de relatórios por execução e envio manual dos históricos agrupados por pasta de teste.
 - Dashboard com projetos ativos, projetos compartilhados, quantidade de cenários e resultados.
 - Compartilhamento de projeto com uma conta identificada por e-mail, lista de pessoas com acesso e remoção de membros pelo proprietário.
 - Membros podem sair de projetos compartilhados; o projeto deixa de aparecer na lista da conta.
@@ -55,6 +58,12 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
    NEXT_PUBLIC_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICA_ANON
    NEXT_PUBLIC_APP_URL=https://qa.seudominio.com
    SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE_PRIVADA
+   GITHUB_OAUTH_CLIENT_ID=ID_DO_OAUTH_APP
+   GITHUB_OAUTH_CLIENT_SECRET=SEGREDO_DO_OAUTH_APP
+   GITHUB_TOKEN_ENCRYPTION_KEY=CHAVE_BASE64_DE_32_BYTES
+   NEXT_PUBLIC_GTM_ID=GTM-XXXXXXXX
+   GOOGLE_SITE_VERIFICATION=TOKEN_DO_SEARCH_CONSOLE
+   BING_SITE_VERIFICATION=TOKEN_DO_BING_WEBMASTER
    ```
 
    Em produção, configure `NEXT_PUBLIC_APP_URL` na Vercel com `https://qahub-app.vercel.app` e aplique a Production. No Supabase, defina esse endereço como Site URL, adicione `https://qahub-app.vercel.app/auth/callback` em Redirect URLs, desative **Confirm email** em **Authentication > Sign In / Providers > User Signups** e desative **Enable magic links and email OTP** no provedor **Email**. Novas contas entram com a senha escolhida sem verificar o e-mail informado; a recuperação de senha continua enviando um link.
@@ -72,6 +81,18 @@ Requisitos: Node.js e npm instalados, além de um projeto Supabase configurado.
 A raiz apresenta `public/design-preview.html`. Uma segunda prévia de interface fica em `public/app-preview.html`. A área autenticada usa os componentes React em `app/`.
 
 A chave `SUPABASE_SECRET_KEY` e usada somente pela rota de exclusao no servidor. Nunca use o prefixo `NEXT_PUBLIC_` nela. Configure-a tambem nas variaveis de Production da Vercel; nao envie `.env.local` ao Git.
+
+## Integração com GitHub
+
+Para habilitar os relatórios no GitHub, crie um **GitHub OAuth App** com callback `http://localhost:3000/api/github/callback` para desenvolvimento. Configure as variáveis `GITHUB_OAUTH_CLIENT_ID` e `GITHUB_OAUTH_CLIENT_SECRET` acima. O OAuth App usa o escopo `repo`, necessário para escrever em repositórios privados; isso autoriza o app a acessar os repositórios privados disponíveis à conta conectada.
+
+Gere a chave de criptografia com Node.js: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` e salve em `GITHUB_TOKEN_ENCRYPTION_KEY`. Use uma chave exclusiva em cada ambiente e não a coloque no Git. O servidor precisa de `SUPABASE_SECRET_KEY` para persistir tokens criptografados.
+
+Antes de usar, revise e aplique manualmente `supabase/github_integration_stage.sql` no projeto Supabase. O proprietário conecta sua conta GitHub e configura owner, nome do repositório, branch e pasta base nas opções do projeto. Os detalhes de configuração, os dois modos de publicação, a estrutura de diretórios e os passos para resolver erros estão em [docs/github-integration.md](docs/github-integration.md).
+
+## SEO e monitoramento
+
+A aplicação publica metadados SEO, `robots.txt` e `sitemap.xml`. O passo a passo de Search Console, PageSpeed Insights, Bing Webmaster Tools, Google Analytics/Tag Manager e a decisão sobre APIs da Meta está em [docs/seo-monitoramento.md](docs/seo-monitoramento.md).
 
 Para habilitar foto de perfil e exclusao de conta, execute `supabase/profile_and_account_deletion.sql` no SQL Editor do Supabase. O script cria o bucket de fotos e as politicas de acesso, alem da funcao que remove projetos proprios, cenarios, execucoes e dados associados antes de excluir a conta Auth.
 
