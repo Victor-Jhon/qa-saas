@@ -2,8 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase";
-import { Check, X, Hourglass, Folder } from "lucide-react";
+import { Check, X, Hourglass, Folder, ImagePlus } from "lucide-react";
 
 export default function TestPage() {
   const params = useParams();
@@ -22,7 +23,20 @@ export default function TestPage() {
   const [historyMessage, setHistoryMessage] = useState("");
   const [executionResult, setExecutionResult] = useState("");
   const [executionObservations, setExecutionObservations] = useState("");
+  const [executionImage, setExecutionImage] = useState(null);
+  const [executionImagePreview, setExecutionImagePreview] = useState("");
+  const [executionImageError, setExecutionImageError] = useState("");
   const [savingExecution, setSavingExecution] = useState(false);
+
+  useEffect(() => {
+    if (!executionImage) {
+      setExecutionImagePreview("");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(executionImage);
+    setExecutionImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [executionImage]);
 
   const fetchTest = useCallback(async () => {
     const { data, error } = await supabase
@@ -47,12 +61,21 @@ export default function TestPage() {
   const fetchExecutions = useCallback(async () => {
     setHistoryAvailable(null);
     setHistoryMessage("");
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("test_executions")
-      .select("id, test_case_id, test_case_title, result, executed_at, observations")
+      .select("id, test_case_id, test_case_title, result, executed_at, observations, evidence_image_path")
       .eq("test_case_id", id)
       .order("executed_at", { ascending: false })
       .order("id", { ascending: false });
+
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      ({ data, error } = await supabase
+        .from("test_executions")
+        .select("id, test_case_id, test_case_title, result, executed_at, observations")
+        .eq("test_case_id", id)
+        .order("executed_at", { ascending: false })
+        .order("id", { ascending: false }));
+    }
 
     if (error) {
       setHistoryAvailable(false);
@@ -60,9 +83,17 @@ export default function TestPage() {
       return;
     }
 
+    const rows = data || [];
+    const rowsWithImages = await Promise.all(rows.map(async (execution) => {
+      if (!execution.evidence_image_path) return execution;
+      const { data: signedData } = await supabase.storage
+        .from("execution-evidence")
+        .createSignedUrl(execution.evidence_image_path, 60 * 15);
+      return { ...execution, evidence_image_url: signedData?.signedUrl || "" };
+    }));
     setHistoryAvailable(true);
     setHistoryMessage("");
-    setExecutions(data || []);
+    setExecutions(rowsWithImages);
   }, [id]);
 
   useEffect(() => {
@@ -166,14 +197,51 @@ export default function TestPage() {
     if (!executionResult || savingExecution || !test) return;
 
     setSavingExecution(true);
-    const { data: execution, error } = await supabase.from("test_executions").insert({
+    setHistoryMessage("");
+    let evidencePath = null;
+    const executionId = crypto.randomUUID();
+
+    if (executionImage) {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        setHistoryMessage("Sua sessão expirou. Entre novamente antes de salvar a execução.");
+        setSavingExecution(false);
+        return;
+      }
+
+      const extension = executionImage.type === "image/jpeg" ? "jpg" : executionImage.type === "image/png" ? "png" : "webp";
+      evidencePath = `${test.id}/${userData.user.id}/${executionId}.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from("execution-evidence")
+        .upload(evidencePath, executionImage, {
+          contentType: executionImage.type,
+          cacheControl: "3600",
+          upsert: false,
+        });
+
+      if (uploadError) {
+        setHistoryMessage(`Não foi possível anexar a imagem: ${uploadError.message}`);
+        setSavingExecution(false);
+        return;
+      }
+    }
+
+    const executionPayload = {
       test_case_id: id,
       test_case_title: test.title,
       result: executionResult,
       observations: executionObservations.trim() || null,
-    }).select("id").single();
+    };
+    if (evidencePath) {
+      executionPayload.id = executionId;
+      executionPayload.evidence_image_path = evidencePath;
+    }
+    const { data: execution, error } = await supabase.from("test_executions").insert(executionPayload).select("id").single();
 
     if (error) {
+      if (evidencePath) {
+        await supabase.storage.from("execution-evidence").remove([evidencePath]);
+      }
       setHistoryMessage(`Não foi possível salvar a execução: ${error.message}`);
       setSavingExecution(false);
       return;
@@ -181,6 +249,8 @@ export default function TestPage() {
 
     setExecutionResult("");
     setExecutionObservations("");
+    setExecutionImage(null);
+    setExecutionImageError("");
     setHistoryMessage("");
     setSavingExecution(false);
     let reportErrorMessage = "";
@@ -199,6 +269,25 @@ export default function TestPage() {
     }
     await Promise.all([fetchTest(), fetchExecutions()]);
     if (reportErrorMessage) setHistoryMessage(reportErrorMessage);
+  }
+
+  function handleExecutionImageChange(event) {
+    const file = event.target.files?.[0] || null;
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setExecutionImage(null);
+      setExecutionImageError("Anexe uma imagem JPG, PNG ou WebP.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setExecutionImage(null);
+      setExecutionImageError("A imagem deve ter no máximo 5 MB.");
+      event.target.value = "";
+      return;
+    }
+    setExecutionImage(file);
+    setExecutionImageError("");
   }
 
   if (testError && !test) return <p className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-5 text-rose-200">{testError}</p>;
@@ -305,7 +394,34 @@ export default function TestPage() {
               className="border border-white/10 bg-white/[.04] p-2 w-full mb-3 rounded text-white"
               placeholder="Descreva o resultado observado..."
             />
+            <div className="mb-3">
+              <span className="mb-1.5 block text-sm text-slate-400">Imagem da evidência (opcional)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="execution-evidence-image" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/[.05]">
+                  <ImagePlus size={15} className="text-blue-300" />
+                  {executionImage ? "Trocar imagem" : "Anexar imagem"}
+                </label>
+                <input
+                  id="execution-evidence-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleExecutionImageChange}
+                  disabled={savingExecution}
+                  className="sr-only"
+                />
+                {executionImage && <>
+                  <span className="max-w-[220px] truncate text-xs text-slate-500">{executionImage.name}</span>
+                  <button type="button" onClick={() => { setExecutionImage(null); setExecutionImageError(""); }} disabled={savingExecution} className="rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/[.05] hover:text-white">Remover</button>
+                </>}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">JPG, PNG ou WebP, até 5 MB. Só pessoas com acesso ao projeto podem ver a imagem.</p>
+              {executionImagePreview && <div className="mt-3 flex items-start gap-3">
+                <Image src={executionImagePreview} alt="Prévia da evidência anexada" width={640} height={480} unoptimized className="max-h-40 max-w-full rounded-lg border border-white/10 object-contain" />
+              </div>}
+              {executionImageError && <p role="alert" className="mt-2 text-xs text-rose-300">{executionImageError}</p>}
+            </div>
             <button
+              type="button"
               onClick={saveExecution}
               disabled={!executionResult || savingExecution}
               className="bg-blue-400 hover:bg-blue-300 disabled:opacity-50 text-[#08101f] font-semibold px-4 py-2 rounded-xl text-sm transition"
@@ -346,6 +462,9 @@ export default function TestPage() {
                     {execution.observations}
                   </p>
                 )}
+                {execution.evidence_image_url && <a href={execution.evidence_image_url} target="_blank" rel="noreferrer" className="mt-3 inline-block">
+                  <Image src={execution.evidence_image_url} alt="Imagem anexada à execução" width={800} height={600} unoptimized className="max-h-64 max-w-full rounded-lg border border-white/10 object-contain" />
+                </a>}
               </li>
             ))}
           </ol>

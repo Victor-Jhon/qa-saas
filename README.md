@@ -24,7 +24,7 @@ Aplicação web para organizar projetos de QA, cadastrar cenários, registrar ex
 - Projetos com criação, edição, arquivamento, restauração e exclusão permanente com confirmação por senha; a exclusão remove cenários e histórico e exige que os membros sejam removidos antes.
 - Cenários de teste com título, observações e situação atual.
 - Pastas opcionais para agrupar cenários por área, como Login, Dashboard e Interface; os totais e resultados continuam considerando todos os cenários do projeto.
-- Histórico de execuções com resultado e observações, incluindo registro de falhas.
+- Histórico de execuções com resultado, observações e uma imagem de evidência opcional por execução (JPG, PNG ou WebP, até 5 MB).
 - Integração opcional com GitHub: publicação automática de relatórios por execução e envio manual dos históricos agrupados por pasta de teste.
 - Dashboard com projetos ativos, projetos compartilhados, quantidade de cenários e resultados.
 - Compartilhamento de projeto com uma conta identificada por e-mail, lista de pessoas com acesso e remoção de membros pelo proprietário.
@@ -188,6 +188,8 @@ As etapas de compartilhamento e notificações confirmadas nesta implementação
 3. `project_notifications_stage.sql` — tabela de notificações, RLS e triggers de atividade.
 
 Outros scripts documentam a preparação de propriedade, histórico de execução, sincronização de status, arquivamento e rotinas antigas de transferência. Eles podem depender da estrutura atual ou ser etapas mutuamente exclusivas. Consulte cada cabeçalho SQL e valide o banco antes de executar qualquer um.
+
+Para anexar imagens às execuções, revise e aplique `supabase/execution_evidence_stage.sql` no SQL Editor antes de publicar a interface que usa esse recurso. O script cria um bucket privado e políticas para que apenas pessoas com acesso ao projeto vejam as evidências.
 
 ## Comandos disponíveis
 

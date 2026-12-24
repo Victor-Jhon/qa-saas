@@ -11,6 +11,11 @@ const authOptions = {
   },
 };
 
+function isMissingEvidenceColumn(error) {
+  return ["42703", "PGRST204"].includes(error?.code)
+    && String(error?.message || error?.details || "").includes("evidence_image_path");
+}
+
 export async function POST(request) {
   const authorization = request.headers.get("authorization") || "";
   const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -52,6 +57,71 @@ export async function POST(request) {
   }
 
   const adminClient = createClient(supabaseUrl, adminKey, authOptions);
+  const { data: ownedProjects, error: ownedProjectsError } = await adminClient
+    .from("projects")
+    .select("id")
+    .eq("owner_id", authData.user.id);
+  if (ownedProjectsError) {
+    console.error("Falha ao consultar projetos da conta para exclusÃ£o:", ownedProjectsError.message);
+    return NextResponse.json({ error: "NÃ£o foi possÃ­vel preparar a exclusÃ£o da conta." }, { status: 500 });
+  }
+
+  const ownedProjectIds = (ownedProjects || []).map((project) => String(project.id));
+  let ownedCaseIds = [];
+  if (ownedProjectIds.length) {
+    const { data: ownedCases, error: ownedCasesError } = await adminClient
+      .from("test_cases")
+      .select("id")
+      .in("project_id", ownedProjectIds);
+    if (ownedCasesError) {
+      console.error("Falha ao consultar cenÃ¡rios da conta para exclusÃ£o:", ownedCasesError.message);
+      return NextResponse.json({ error: "NÃ£o foi possÃ­vel preparar a exclusÃ£o da conta." }, { status: 500 });
+    }
+    ownedCaseIds = (ownedCases || []).map((testCase) => testCase.id);
+  }
+
+  const evidencePaths = new Set();
+  const { data: ownExecutions, error: ownExecutionsError } = await adminClient
+    .from("test_executions")
+    .select("evidence_image_path")
+    .eq("executed_by", authData.user.id)
+    .not("evidence_image_path", "is", null);
+  const evidenceColumnMissing = isMissingEvidenceColumn(ownExecutionsError);
+  if (ownExecutionsError && !evidenceColumnMissing) {
+    console.error("Falha ao consultar evidÃªncias da conta para exclusÃ£o:", ownExecutionsError.message);
+    return NextResponse.json({ error: "NÃ£o foi possÃ­vel preparar a exclusÃ£o da conta." }, { status: 500 });
+  }
+  for (const execution of evidenceColumnMissing ? [] : (ownExecutions || [])) {
+    if (execution.evidence_image_path) evidencePaths.add(execution.evidence_image_path);
+  }
+
+  if (!evidenceColumnMissing && ownedCaseIds.length) {
+    const { data: projectExecutions, error: projectExecutionsError } = await adminClient
+      .from("test_executions")
+      .select("evidence_image_path")
+      .in("test_case_id", ownedCaseIds)
+      .not("evidence_image_path", "is", null);
+    if (projectExecutionsError) {
+      console.error("Falha ao consultar evidÃªncias de projetos da conta:", projectExecutionsError.message);
+      return NextResponse.json({ error: "NÃ£o foi possÃ­vel preparar a exclusÃ£o da conta." }, { status: 500 });
+    }
+    for (const execution of projectExecutions || []) {
+      if (execution.evidence_image_path) evidencePaths.add(execution.evidence_image_path);
+    }
+  }
+
+  if (evidencePaths.size) {
+    const evidenceBucket = adminClient.storage.from("execution-evidence");
+    const paths = [...evidencePaths];
+    for (let index = 0; index < paths.length; index += 100) {
+      const { error: evidenceError } = await evidenceBucket.remove(paths.slice(index, index + 100));
+      if (evidenceError) {
+        console.error("Falha ao remover evidÃªncias de execuÃ§Ã£o:", evidenceError.message);
+        return NextResponse.json({ error: "NÃ£o foi possÃ­vel remover as imagens de evidÃªncia da conta." }, { status: 500 });
+      }
+    }
+  }
+
   const bucket = adminClient.storage.from("profile-photos");
   const { data: files, error: listError } = await bucket.list(authData.user.id, { limit: 1000 });
   if (listError) {
